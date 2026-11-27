@@ -7,10 +7,15 @@ const store = new Store({
     adblockEnabled: true,
     maxActiveTabs: 6,
     gpuEnabled: true,
-    homepage: "https://www.google.com",
+    homepage: "https://duckduckgo.com/",
     bookmarks: [],
     history: [],
-    extensions: [] // list of absolute folder paths loaded as unpacked extensions
+    extensions: [], // list of absolute folder paths loaded as unpacked extensions
+    proxy: { server: "", type: "socks5" },
+    vpnEnabled: false,
+    aiProvider: "anthropic",
+    aiApiKey: "",
+    aiHistory: []
   }
 });
 

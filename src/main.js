@@ -1,5 +1,6 @@
 const { app, BrowserWindow, BrowserView, ipcMain, session, dialog, shell } = require("electron");
 const path = require("path");
+const https = require("https");
 const store = require("./store");
 const adblockDomains = require("./adblock");
 
@@ -200,8 +201,146 @@ function createWindow() {
   });
 }
 
+let settingsWindow = null;
+function openSettingsWindow() {
+  if (settingsWindow && !settingsWindow.isDestroyed()) {
+    settingsWindow.focus();
+    return;
+  }
+  settingsWindow = new BrowserWindow({
+    width: 480,
+    height: 640,
+    parent: mainWindow,
+    backgroundColor: "#1e1f22",
+    title: "Настройки ANsearch",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  settingsWindow.setMenuBarVisibility(false);
+  settingsWindow.loadFile(path.join(__dirname, "ui", "settings.html"));
+  settingsWindow.on("closed", () => (settingsWindow = null));
+}
+
+let aiWindow = null;
+function openAiWindow() {
+  if (aiWindow && !aiWindow.isDestroyed()) {
+    aiWindow.focus();
+    return;
+  }
+  aiWindow = new BrowserWindow({
+    width: 420,
+    height: 640,
+    parent: mainWindow,
+    backgroundColor: "#1e1f22",
+    title: "ИИ-помощник",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  aiWindow.setMenuBarVisibility(false);
+  aiWindow.loadFile(path.join(__dirname, "ui", "ai.html"));
+  aiWindow.on("closed", () => (aiWindow = null));
+}
+
+function applyVpnState() {
+  const enabled = store.get("vpnEnabled");
+  const proxy = store.get("proxy") || {};
+  const ses = session.fromPartition("persist:ansearch");
+  if (enabled && proxy.server) {
+    const scheme = proxy.type === "socks5" ? "socks5" : proxy.type || "http";
+    ses.setProxy({ proxyRules: `${scheme}://${proxy.server}` });
+  } else {
+    ses.setProxy({ proxyRules: "" });
+  }
+}
+
+function captureActiveTabScreenshot() {
+  return new Promise((resolve) => {
+    const active = tabs.find((t) => t.id === activeTabId);
+    if (!active || !active.view) return resolve(null);
+    active.view.webContents
+      .capturePage()
+      .then((img) => resolve(img.toDataURL()))
+      .catch(() => resolve(null));
+  });
+}
+
+function httpsPostJson(hostname, path_, headers, bodyObj) {
+  return new Promise((resolve, reject) => {
+    const body = JSON.stringify(bodyObj);
+    const req = https.request(
+      {
+        hostname,
+        path: path_,
+        method: "POST",
+        headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), ...headers }
+      },
+      (res) => {
+        let data = "";
+        res.on("data", (c) => (data += c));
+        res.on("end", () => {
+          try {
+            const parsed = JSON.parse(data);
+            if (res.statusCode >= 200 && res.statusCode < 300) resolve(parsed);
+            else reject(new Error(parsed.error?.message || `HTTP ${res.statusCode}`));
+          } catch (e) {
+            reject(e);
+          }
+        });
+      }
+    );
+    req.on("error", reject);
+    req.write(body);
+    req.end();
+  });
+}
+
+async function askAi(message, screenshotDataUrl) {
+  const provider = store.get("aiProvider") || "anthropic";
+  const apiKey = store.get("aiApiKey");
+  if (!apiKey) {
+    throw new Error("API-ключ не задан. Открой Настройки → ИИ-помощник и вставь ключ.");
+  }
+
+  if (provider === "anthropic") {
+    const content = [];
+    if (screenshotDataUrl) {
+      const base64 = screenshotDataUrl.split(",")[1];
+      content.push({ type: "image", source: { type: "base64", media_type: "image/png", data: base64 } });
+    }
+    content.push({ type: "text", text: message || "Опиши, что видно на скриншоте, и предложи как помочь." });
+
+    const resp = await httpsPostJson(
+      "api.anthropic.com",
+      "/v1/messages",
+      { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
+      { model: "claude-sonnet-4-5", max_tokens: 1024, messages: [{ role: "user", content }] }
+    );
+    return resp.content?.map((c) => c.text).join("\n") || "(пустой ответ)";
+  } else {
+    const content = [];
+    content.push({ type: "text", text: message || "Опиши, что видно на скриншоте, и предложи как помочь." });
+    if (screenshotDataUrl) {
+      content.push({ type: "image_url", image_url: { url: screenshotDataUrl } });
+    }
+    const resp = await httpsPostJson(
+      "api.openai.com",
+      "/v1/chat/completions",
+      { Authorization: `Bearer ${apiKey}` },
+      { model: "gpt-4o", max_tokens: 1024, messages: [{ role: "user", content }] }
+    );
+    return resp.choices?.[0]?.message?.content || "(пустой ответ)";
+  }
+}
+
 app.whenReady().then(() => {
   createWindow();
+  applyVpnState();
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -232,7 +371,7 @@ ipcMain.on("nav:go", (e, { input }) => {
   let target = input.trim();
   const looksLikeUrl = /^https?:\/\//i.test(target) || /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(target);
   if (!looksLikeUrl) {
-    target = "https://www.google.com/search?q=" + encodeURIComponent(target);
+    target = "https://duckduckgo.com/?q=" + encodeURIComponent(target);
   } else if (!/^https?:\/\//i.test(target)) {
     target = "https://" + target;
   }
@@ -308,3 +447,33 @@ ipcMain.on("extensions:remove", (e, { id }) => {
 });
 
 ipcMain.on("shell:openExternal", (e, url) => shell.openExternal(url));
+
+// ---- IPC: child windows ----
+ipcMain.on("window:openSettings", () => openSettingsWindow());
+ipcMain.on("window:openAi", () => openAiWindow());
+
+// ---- IPC: VPN ----
+ipcMain.handle("vpn:getStatus", () => ({ enabled: store.get("vpnEnabled"), proxy: store.get("proxy") }));
+ipcMain.handle("vpn:toggle", () => {
+  const proxy = store.get("proxy") || {};
+  if (!proxy.server) {
+    return { ok: false, error: "Сначала укажи адрес прокси/VPN в Настройках." };
+  }
+  const next = !store.get("vpnEnabled");
+  store.set("vpnEnabled", next);
+  applyVpnState();
+  return { ok: true, enabled: next };
+});
+
+// ---- IPC: screenshot ----
+ipcMain.handle("screenshot:captureActiveTab", () => captureActiveTabScreenshot());
+
+// ---- IPC: AI ----
+ipcMain.handle("ai:send", async (e, { message, screenshotDataUrl }) => {
+  try {
+    const text = await askAi(message, screenshotDataUrl);
+    return { ok: true, text };
+  } catch (err) {
+    return { ok: false, error: String(err.message || err) };
+  }
+});

@@ -1,0 +1,67 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>Настройки ANsearch</title>
+<link rel="stylesheet" href="settings.css" />
+</head>
+<body>
+  <h2>Настройки ANsearch</h2>
+
+  <div class="section">
+    <h3>Общие</h3>
+    <label><input type="checkbox" id="themeToggle" /> Тёмная тема</label>
+    <label><input type="checkbox" id="adblockToggle" /> Блокировщик рекламы</label>
+    <label><input type="checkbox" id="gpuToggle" /> Аппаратное ускорение (GPU)</label>
+    <label>Макс. активных вкладок:
+      <input type="number" id="maxTabsInput" min="1" max="50" style="width:50px" />
+    </label>
+  </div>
+
+  <div class="section">
+    <h3>VPN / Прокси</h3>
+    <p class="hint">Укажи адрес своего прокси или VPN-сервера (host:port). Кнопка VPN в браузере включает и выключает его.</p>
+    <label>Адрес сервера: <input type="text" id="proxyServer" placeholder="например: 1.2.3.4:1080" style="width:220px" /></label>
+    <label>Тип:
+      <select id="proxyType">
+        <option value="socks5">SOCKS5</option>
+        <option value="http">HTTP</option>
+        <option value="https">HTTPS</option>
+      </select>
+    </label>
+    <button id="saveProxyBtn">Сохранить</button>
+  </div>
+
+  <div class="section">
+    <h3>ИИ-помощник</h3>
+    <p class="hint">Нужен API-ключ, чтобы кнопка "ИИ" заработала.</p>
+    <label>Провайдер:
+      <select id="aiProvider">
+        <option value="anthropic">Anthropic (Claude)</option>
+        <option value="openai">OpenAI (ChatGPT)</option>
+      </select>
+    </label>
+    <label>API-ключ: <input type="password" id="aiApiKey" style="width:260px" /></label>
+    <button id="saveAiBtn">Сохранить</button>
+  </div>
+
+  <div class="section">
+    <h3>Расширения</h3>
+    <button id="addExtensionBtn">Добавить расширение (папка)</button>
+    <ul id="extensionsList"></ul>
+  </div>
+
+  <div class="section">
+    <h3>Закладки</h3>
+    <ul id="bookmarksList"></ul>
+  </div>
+
+  <div class="section">
+    <h3>История</h3>
+    <button id="clearHistoryBtn">Очистить историю</button>
+    <ul id="historyList"></ul>
+  </div>
+
+  <script src="settings.js"></script>
+</body>
+</html>

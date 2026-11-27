@@ -75,8 +75,10 @@ body.dark #window-controls button { color: #ddd; }
 body.dark #toolbar { background: #26272b; border-color: #111; }
 
 #toolbar button {
-  width: 30px; height: 30px;
-  border: none; border-radius: 6px; background: transparent; cursor: pointer; font-size: 14px;
+  min-width: 30px; height: 30px;
+  padding: 0 8px;
+  border: none; border-radius: 6px; background: transparent; cursor: pointer; font-size: 12px;
+  white-space: nowrap;
 }
 #toolbar button:hover { background: rgba(0,0,0,0.08); }
 body.dark #toolbar button { color: #ddd; }
@@ -92,23 +94,5 @@ body.dark #toolbar button:hover { background: rgba(255,255,255,0.1); }
 }
 body.dark #address { background: #1e1f22; border-color: #444; color: #eee; }
 
-#menuPanel {
-  position: absolute;
-  top: 84px; right: 8px;
-  width: 320px;
-  max-height: 70vh;
-  overflow-y: auto;
-  background: #fff;
-  border: 1px solid #ccc;
-  border-radius: 8px;
-  padding: 12px;
-  box-shadow: 0 8px 24px rgba(0,0,0,0.2);
-  z-index: 10;
-}
-body.dark #menuPanel { background: #26272b; border-color: #111; color: #eee; }
-#menuPanel.hidden { display: none; }
-.menu-section { margin-bottom: 16px; }
-.menu-section h3 { margin: 0 0 8px 0; font-size: 13px; text-transform: uppercase; opacity: 0.7; }
-.menu-section ul { list-style: none; padding: 0; margin: 0; font-size: 12px; }
-.menu-section li { padding: 4px 0; border-bottom: 1px solid rgba(128,128,128,0.2); display: flex; justify-content: space-between; gap: 6px; }
-.menu-section label { display: block; font-size: 13px; margin-bottom: 6px; }
+#vpnBtn.active { background: #2e7d32; color: #fff; }
+body.dark #vpnBtn.active { background: #388e3c; }

@@ -36,5 +36,17 @@ contextBridge.exposeInMainWorld("ansearch", {
   addExtension: () => ipcRenderer.invoke("extensions:add"),
   removeExtension: (id) => ipcRenderer.send("extensions:remove", { id }),
 
-  openExternal: (url) => ipcRenderer.send("shell:openExternal", url)
+  openExternal: (url) => ipcRenderer.send("shell:openExternal", url),
+
+  // child windows
+  openSettings: () => ipcRenderer.send("window:openSettings"),
+  openAi: () => ipcRenderer.send("window:openAi"),
+
+  // vpn
+  getVpnStatus: () => ipcRenderer.invoke("vpn:getStatus"),
+  toggleVpn: () => ipcRenderer.invoke("vpn:toggle"),
+
+  // ai
+  captureTabScreenshot: () => ipcRenderer.invoke("screenshot:captureActiveTab"),
+  aiSend: (message, screenshotDataUrl) => ipcRenderer.invoke("ai:send", { message, screenshotDataUrl })
 });

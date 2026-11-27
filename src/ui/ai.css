@@ -1,0 +1,20 @@
+* { box-sizing: border-box; font-family: "Segoe UI", Arial, sans-serif; }
+html, body { margin: 0; height: 100%; background: #1e1f22; color: #e6e6e6; display: flex; flex-direction: column; }
+#chat { flex: 1; overflow-y: auto; padding: 10px; font-size: 13px; }
+.msg { margin-bottom: 10px; padding: 8px 10px; border-radius: 8px; max-width: 90%; white-space: pre-wrap; }
+.msg.user { background: #3a3b40; margin-left: auto; }
+.msg.ai { background: #2a2b2f; margin-right: auto; }
+.msg.system { background: transparent; color: #999; font-style: italic; font-size: 12px; }
+.msg img { max-width: 100%; border-radius: 6px; margin-top: 6px; display: block; }
+#statusLine { padding: 4px 10px; font-size: 12px; color: #999; }
+#statusLine.hidden { display: none; }
+#inputRow { display: flex; gap: 6px; padding: 8px; border-top: 1px solid #333; }
+#messageInput {
+  flex: 1; background: #1e1f22; border: 1px solid #555; color: #eee;
+  border-radius: 6px; padding: 8px; font-size: 13px;
+}
+button {
+  background: #3a3b40; color: #eee; border: 1px solid #555;
+  border-radius: 6px; padding: 8px 12px; cursor: pointer; font-size: 13px;
+}
+button:hover { background: #46474d; }
