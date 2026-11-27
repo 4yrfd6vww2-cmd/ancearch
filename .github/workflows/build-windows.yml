@@ -28,13 +28,15 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: ANsearch-Windows-Installer
-          path: dist/*.exe
+          path: |
+            dist/*.exe
+            dist/*.zip
 
       - name: Publish release with installer asset
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         shell: bash
         run: |
-          gh release create "build-${{ github.run_number }}" dist/*.exe \
+          gh release create "build-${{ github.run_number }}" dist/*.exe dist/*.zip \
             --title "ANsearch build ${{ github.run_number }}" \
-            --notes "Automated Windows build"
+            --notes "Automated Windows build (installer + portable zip)"
