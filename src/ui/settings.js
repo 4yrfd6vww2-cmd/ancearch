@@ -11,6 +11,8 @@ async function load() {
   document.getElementById("forceDarkToggle").checked = !!s.forceDarkWebsites;
   document.getElementById("maxTabsInput").value = s.maxActiveTabs || 6;
   document.getElementById("homepageInput").value = s.homepage || "";
+  document.getElementById("accentColorInput").value = s.accentColor || (s.theme === "dark" ? "#ececee" : "#15151a");
+  document.getElementById("customCssInput").value = s.customCss || "";
   document.getElementById("proxyServer").value = (s.proxy && s.proxy.server) || "";
   document.getElementById("proxyType").value = (s.proxy && s.proxy.type) || "socks5";
   document.getElementById("vlessUri").value = s.vlessUri || "";
@@ -35,6 +37,15 @@ document.getElementById("saveHomepageBtn").onclick = () => {
   if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
   window.ansearch.setSetting("homepage", url || "https://duckduckgo.com/");
   alert("Сохранено. Откроется на новых вкладках и при запуске.");
+};
+
+document.getElementById("saveAppearanceBtn").onclick = () => {
+  window.ansearch.setSetting("accentColor", document.getElementById("accentColorInput").value);
+  window.ansearch.setSetting("customCss", document.getElementById("customCssInput").value);
+};
+document.getElementById("resetAccentBtn").onclick = () => {
+  window.ansearch.setSetting("accentColor", "");
+  load();
 };
 
 document.getElementById("saveVlessBtn").onclick = () => {

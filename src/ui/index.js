@@ -72,5 +72,14 @@ refreshVpnButton();
 async function applyTheme() {
   const s = await window.ansearch.getSettings();
   document.body.classList.toggle("dark", s.theme === "dark");
+  document.documentElement.style.setProperty("--accent", s.accentColor || "");
+  let styleEl = document.getElementById("customCssStyle");
+  if (!styleEl) {
+    styleEl = document.createElement("style");
+    styleEl.id = "customCssStyle";
+    document.head.appendChild(styleEl);
+  }
+  styleEl.textContent = s.customCss || "";
 }
 applyTheme();
+window.ansearch.onSettingsUpdated(applyTheme);

@@ -13,9 +13,10 @@ button {
   border-radius: 6px; padding: 6px 12px; cursor: pointer; font-size: 13px;
 }
 button:hover { background: #46474d; }
-input[type="text"], input[type="password"], input[type="number"], select {
+input[type="text"], input[type="password"], input[type="number"], select, textarea {
   background: #1e1f22; border: 1px solid #555; color: #eee;
   border-radius: 4px; padding: 4px 8px; font-size: 13px;
 }
+input[type="color"] { width: 48px; height: 26px; padding: 2px; vertical-align: middle; border: 1px solid #555; background: #1e1f22; }
 ul { list-style: none; padding: 0; margin: 0; font-size: 12px; max-height: 160px; overflow-y: auto; }
 li { padding: 4px 0; border-bottom: 1px solid #333; display: flex; justify-content: space-between; gap: 6px; }

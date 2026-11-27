@@ -267,6 +267,36 @@ function getXrayBinaryPath() {
   return path.join(base, process.platform === "win32" ? "xray.exe" : "xray");
 }
 
+// Node's child_process.spawn on Windows is known to fail with the opaque
+// "spawn UNKNOWN" error when the executable's path contains non-ASCII
+// characters (e.g. a Cyrillic Windows username under C:\Users\<имя>\...).
+// To sidestep that, stage a copy of the binary + its config under a fixed,
+// always-ASCII system folder (ProgramData) and spawn it from there instead.
+function getXraySafeDir() {
+  const base = process.env.ProgramData || process.env.TEMP || process.env.TMP || "C:\\";
+  return path.join(base, "ANsearchXray");
+}
+
+function stageXrayBinary() {
+  const srcPath = getXrayBinaryPath();
+  if (!fs.existsSync(srcPath)) {
+    throw new Error("Xray-core не найден в сборке (resources/xray).");
+  }
+  const safeDir = getXraySafeDir();
+  try {
+    fs.mkdirSync(safeDir, { recursive: true });
+  } catch (e) {
+    throw new Error("Не удалось создать рабочую папку для Xray-core (" + safeDir + "): " + e.message);
+  }
+  const destPath = path.join(safeDir, process.platform === "win32" ? "xray.exe" : "xray");
+  try {
+    fs.copyFileSync(srcPath, destPath);
+  } catch (e) {
+    throw new Error("Не удалось скопировать Xray-core в " + safeDir + ": " + e.message);
+  }
+  return { safeDir, destPath };
+}
+
 function stopXray() {
   if (xrayProcess) {
     try {
@@ -286,15 +316,20 @@ function startXray(vlessUri) {
     } catch (e) {
       return reject(e);
     }
-    const binPath = getXrayBinaryPath();
-    if (!fs.existsSync(binPath)) {
-      return reject(new Error("Xray-core не найден в сборке (resources/xray)."));
+    let staged;
+    try {
+      staged = stageXrayBinary();
+    } catch (e) {
+      return reject(e);
     }
-    const configPath = path.join(app.getPath("userData"), "xray-config.json");
+    const configPath = path.join(staged.safeDir, "xray-config.json");
     fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
 
     stopXray();
-    xrayProcess = spawn(binPath, ["-config", configPath], { stdio: ["ignore", "pipe", "pipe"] });
+    xrayProcess = spawn(staged.destPath, ["-config", configPath], {
+      stdio: ["ignore", "pipe", "pipe"],
+      cwd: staged.safeDir
+    });
     let settled = false;
     xrayProcess.on("error", (err) => {
       if (!settled) {
@@ -505,6 +540,7 @@ ipcMain.on("settings:set", (e, { key, value }) => {
     });
   }
   if (key === "maxActiveTabs") enforceTabLimit();
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings:updated");
 });
 
 // ---- IPC: bookmarks ----

@@ -24,6 +24,17 @@
   </div>
 
   <div class="section">
+    <h3>Внешний вид</h3>
+    <p class="hint">Цвет акцента и свой CSS — применяются сразу, без перезапуска.</p>
+    <label>Цвет акцента: <input type="color" id="accentColorInput" /></label>
+    <button id="resetAccentBtn">Сбросить</button>
+    <label style="display:block;margin-top:8px">Свой CSS:
+      <textarea id="customCssInput" rows="5" style="width:100%;font-family:monospace;font-size:12px" placeholder="#toolbar { ... }"></textarea>
+    </label>
+    <button id="saveAppearanceBtn">Применить</button>
+  </div>
+
+  <div class="section">
     <h3>VPN / Прокси</h3>
     <p class="hint">Вставь свою VLESS-ссылку (vless://...) — кнопка VPN в браузере сама поднимет и выключит подключение.</p>
     <label>VLESS-ссылка: <input type="text" id="vlessUri" placeholder="vless://..." style="width:100%" /></label>

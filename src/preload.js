@@ -21,6 +21,7 @@ contextBridge.exposeInMainWorld("ansearch", {
   // settings
   getSettings: () => ipcRenderer.invoke("settings:get"),
   setSetting: (key, value) => ipcRenderer.send("settings:set", { key, value }),
+  onSettingsUpdated: (cb) => ipcRenderer.on("settings:updated", () => cb()),
 
   // bookmarks
   listBookmarks: () => ipcRenderer.invoke("bookmarks:list"),

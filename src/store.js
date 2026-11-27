@@ -9,6 +9,8 @@ const store = new Store({
     gpuEnabled: true,
     forceDarkWebsites: false,
     homepage: "https://duckduckgo.com/",
+    accentColor: "",
+    customCss: "",
     bookmarks: [],
     history: [],
     extensions: [], // list of absolute folder paths loaded as unpacked extensions
