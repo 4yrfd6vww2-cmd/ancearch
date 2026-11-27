@@ -21,8 +21,8 @@ jobs:
       - name: Install dependencies
         run: npm install
 
-      - name: Build Windows installer
-        run: npx electron-builder --win --x64 --publish never
+      - name: Build Windows installer (32-bit, for Windows 7 compatibility)
+        run: npx electron-builder --win --ia32 --publish never
 
       - name: Upload installer artifact
         uses: actions/upload-artifact@v4
