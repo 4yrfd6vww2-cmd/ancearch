@@ -5,6 +5,9 @@ on:
     branches: [main, master]
   workflow_dispatch: {}
 
+permissions:
+  contents: write
+
 jobs:
   build:
     runs-on: windows-latest
@@ -26,3 +29,12 @@ jobs:
         with:
           name: ANsearch-Windows-Installer
           path: dist/*.exe
+
+      - name: Publish release with installer asset
+        env:
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        shell: bash
+        run: |
+          gh release create "build-${{ github.run_number }}" dist/*.exe \
+            --title "ANsearch build ${{ github.run_number }}" \
+            --notes "Automated Windows build"
