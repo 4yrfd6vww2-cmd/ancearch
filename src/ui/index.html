@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>ANsearch</title>
+<link rel="stylesheet" href="index.css" />
+</head>
+<body>
+  <div id="titlebar">
+    <div id="tabs"></div>
+    <button id="newTabBtn" title="Новая вкладка">+</button>
+    <div id="drag-region"></div>
+    <div id="window-controls">
+      <button id="min">—</button>
+      <button id="max">▢</button>
+      <button id="close">✕</button>
+    </div>
+  </div>
+
+  <div id="toolbar">
+    <button id="back">◀</button>
+    <button id="forward">▶</button>
+    <button id="reload">⟳</button>
+    <input id="address" type="text" placeholder="Введите адрес или запрос" />
+    <button id="bookmarkBtn" title="В закладки">★</button>
+    <button id="privateBtn" title="Приватная вкладка">🕶</button>
+    <button id="menuBtn" title="Меню">☰</button>
+  </div>
+
+  <div id="menuPanel" class="hidden">
+    <div class="menu-section">
+      <h3>Настройки</h3>
+      <label><input type="checkbox" id="themeToggle" /> Тёмная тема</label>
+      <label><input type="checkbox" id="adblockToggle" /> Блокировщик рекламы</label>
+      <label><input type="checkbox" id="gpuToggle" /> Аппаратное ускорение (GPU)</label>
+      <label>Макс. активных вкладок:
+        <input type="number" id="maxTabsInput" min="1" max="50" style="width:50px" />
+      </label>
+    </div>
+    <div class="menu-section">
+      <h3>Расширения</h3>
+      <button id="addExtensionBtn">Добавить расширение (папка)</button>
+      <ul id="extensionsList"></ul>
+    </div>
+    <div class="menu-section">
+      <h3>Закладки</h3>
+      <ul id="bookmarksList"></ul>
+    </div>
+    <div class="menu-section">
+      <h3>История</h3>
+      <button id="clearHistoryBtn">Очистить историю</button>
+      <ul id="historyList"></ul>
+    </div>
+  </div>
+
+  <script src="index.js"></script>
+</body>
+</html>

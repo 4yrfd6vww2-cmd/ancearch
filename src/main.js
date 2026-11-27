@@ -1,0 +1,310 @@
+const { app, BrowserWindow, BrowserView, ipcMain, session, dialog, shell } = require("electron");
+const path = require("path");
+const store = require("./store");
+const adblockDomains = require("./adblock");
+
+// GPU setting must be applied before app is ready.
+if (store.get("gpuEnabled") === false) {
+  app.disableHardwareAcceleration();
+}
+
+const CHROME_HEIGHT = 84; // px reserved at top for tab bar + address bar
+
+let mainWindow = null;
+let tabs = []; // { id, view, title, url, isPrivate, lastActive }
+let activeTabId = null;
+let nextTabId = 1;
+const adblockAttachedSessions = new Set();
+
+function attachAdblock(ses) {
+  if (adblockAttachedSessions.has(ses)) return;
+  adblockAttachedSessions.add(ses);
+  ses.webRequest.onBeforeRequest((details, callback) => {
+    if (!store.get("adblockEnabled")) return callback({ cancel: false });
+    const url = details.url;
+    const blocked = adblockDomains.some((d) => url.includes(d));
+    callback({ cancel: blocked });
+  });
+}
+
+function sendTabsUpdate() {
+  if (!mainWindow) return;
+  const payload = tabs.map((t) => ({
+    id: t.id,
+    title: t.title || t.url,
+    url: t.url,
+    isPrivate: t.isPrivate,
+    loading: t.loading || false
+  }));
+  mainWindow.webContents.send("tabs:updated", { tabs: payload, activeTabId });
+}
+
+function enforceTabLimit() {
+  const limit = store.get("maxActiveTabs") || 6;
+  const loaded = tabs.filter((t) => t.view && !t.suspended && t.id !== activeTabId);
+  if (loaded.length <= limit - 1) return;
+  // Suspend least-recently-active loaded tabs beyond the limit.
+  const sorted = loaded.sort((a, b) => a.lastActive - b.lastActive);
+  const excess = sorted.length - (limit - 1);
+  for (let i = 0; i < excess; i++) {
+    suspendTab(sorted[i]);
+  }
+}
+
+function suspendTab(tab) {
+  if (tab.suspended || tab.id === activeTabId) return;
+  try {
+    mainWindow.removeBrowserView(tab.view);
+    tab.lastUrl = tab.view.webContents.getURL() || tab.url;
+    tab.view.webContents.destroy();
+  } catch (e) {
+    // ignore
+  }
+  tab.view = null;
+  tab.suspended = true;
+  sendTabsUpdate();
+}
+
+function resumeTab(tab) {
+  if (!tab.suspended) return;
+  createViewForTab(tab);
+  tab.view.webContents.loadURL(tab.lastUrl || tab.url);
+  tab.suspended = false;
+}
+
+function createViewForTab(tab) {
+  const partition = tab.isPrivate ? `inmemory-${tab.id}` : "persist:ansearch";
+  const ses = session.fromPartition(partition, { cache: !tab.isPrivate });
+  attachAdblock(ses);
+  const view = new BrowserView({
+    webPreferences: {
+      session: ses,
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+  tab.view = view;
+
+  view.webContents.on("page-title-updated", (e, title) => {
+    tab.title = title;
+    sendTabsUpdate();
+  });
+  view.webContents.on("did-navigate", (e, url) => {
+    tab.url = url;
+    recordHistory(tab, url);
+    sendTabsUpdate();
+  });
+  view.webContents.on("did-navigate-in-page", (e, url) => {
+    tab.url = url;
+    sendTabsUpdate();
+  });
+  view.webContents.on("did-start-loading", () => {
+    tab.loading = true;
+    sendTabsUpdate();
+  });
+  view.webContents.on("did-stop-loading", () => {
+    tab.loading = false;
+    sendTabsUpdate();
+  });
+  view.webContents.setWindowOpenHandler(({ url }) => {
+    createTab(url, tab.isPrivate);
+    return { action: "deny" };
+  });
+}
+
+function recordHistory(tab, url) {
+  if (tab.isPrivate) return;
+  if (!url || url.startsWith("about:") || url.startsWith("file://")) return;
+  const history = store.get("history");
+  history.unshift({ url, title: tab.title || url, ts: Date.now() });
+  store.set("history", history.slice(0, 5000));
+}
+
+function layoutActiveView() {
+  if (!mainWindow) return;
+  const active = tabs.find((t) => t.id === activeTabId);
+  if (!active || !active.view) return;
+  const [w, h] = mainWindow.getContentSize();
+  active.view.setBounds({ x: 0, y: CHROME_HEIGHT, width: w, height: h - CHROME_HEIGHT });
+  active.view.setAutoResize({ width: true, height: true });
+}
+
+function switchTab(id) {
+  const tab = tabs.find((t) => t.id === id);
+  if (!tab) return;
+  if (tab.suspended) resumeTab(tab);
+
+  tabs.forEach((t) => {
+    if (t.view) mainWindow.removeBrowserView(t.view);
+  });
+  activeTabId = id;
+  tab.lastActive = Date.now();
+  mainWindow.addBrowserView(tab.view);
+  layoutActiveView();
+  sendTabsUpdate();
+  enforceTabLimit();
+}
+
+function createTab(url, isPrivate = false) {
+  const id = nextTabId++;
+  const tab = {
+    id,
+    url: url || store.get("homepage"),
+    title: "Новая вкладка",
+    isPrivate,
+    lastActive: Date.now(),
+    suspended: false
+  };
+  tabs.push(tab);
+  createViewForTab(tab);
+  tab.view.webContents.loadURL(tab.url);
+  switchTab(id);
+  return id;
+}
+
+function closeTab(id) {
+  const idx = tabs.findIndex((t) => t.id === id);
+  if (idx === -1) return;
+  const tab = tabs[idx];
+  if (tab.view) {
+    mainWindow.removeBrowserView(tab.view);
+    tab.view.webContents.destroy();
+  }
+  tabs.splice(idx, 1);
+  if (activeTabId === id) {
+    const fallback = tabs[idx] || tabs[idx - 1];
+    if (fallback) switchTab(fallback.id);
+    else createTab();
+  }
+  sendTabsUpdate();
+}
+
+function createWindow() {
+  mainWindow = new BrowserWindow({
+    width: 1280,
+    height: 800,
+    frame: false,
+    backgroundColor: "#1e1f22",
+    webPreferences: {
+      preload: path.join(__dirname, "preload.js"),
+      contextIsolation: true,
+      nodeIntegration: false
+    }
+  });
+
+  mainWindow.loadFile(path.join(__dirname, "ui", "index.html"));
+  mainWindow.on("resize", layoutActiveView);
+
+  mainWindow.webContents.on("did-finish-load", () => {
+    createTab(store.get("homepage"));
+  });
+}
+
+app.whenReady().then(() => {
+  createWindow();
+
+  app.on("activate", () => {
+    if (BrowserWindow.getAllWindows().length === 0) createWindow();
+  });
+});
+
+app.on("window-all-closed", () => {
+  if (process.platform !== "darwin") app.quit();
+});
+
+// ---- IPC: window controls ----
+ipcMain.on("window:minimize", () => mainWindow.minimize());
+ipcMain.on("window:maximize", () => {
+  if (mainWindow.isMaximized()) mainWindow.unmaximize();
+  else mainWindow.maximize();
+  layoutActiveView();
+});
+ipcMain.on("window:close", () => mainWindow.close());
+
+// ---- IPC: tabs ----
+ipcMain.on("tabs:create", (e, { url, isPrivate }) => createTab(url, isPrivate));
+ipcMain.on("tabs:close", (e, { id }) => closeTab(id));
+ipcMain.on("tabs:activate", (e, { id }) => switchTab(id));
+
+ipcMain.on("nav:go", (e, { input }) => {
+  const active = tabs.find((t) => t.id === activeTabId);
+  if (!active || !active.view) return;
+  let target = input.trim();
+  const looksLikeUrl = /^https?:\/\//i.test(target) || /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(target);
+  if (!looksLikeUrl) {
+    target = "https://www.google.com/search?q=" + encodeURIComponent(target);
+  } else if (!/^https?:\/\//i.test(target)) {
+    target = "https://" + target;
+  }
+  active.view.webContents.loadURL(target);
+});
+
+ipcMain.on("nav:back", () => {
+  const active = tabs.find((t) => t.id === activeTabId);
+  if (active && active.view && active.view.webContents.canGoBack()) active.view.webContents.goBack();
+});
+ipcMain.on("nav:forward", () => {
+  const active = tabs.find((t) => t.id === activeTabId);
+  if (active && active.view && active.view.webContents.canGoForward()) active.view.webContents.goForward();
+});
+ipcMain.on("nav:reload", () => {
+  const active = tabs.find((t) => t.id === activeTabId);
+  if (active && active.view) active.view.webContents.reload();
+});
+
+// ---- IPC: settings ----
+ipcMain.handle("settings:get", () => store.store);
+ipcMain.on("settings:set", (e, { key, value }) => {
+  store.set(key, value);
+  if (key === "gpuEnabled") {
+    dialog.showMessageBox(mainWindow, {
+      message: "Изменение GPU вступит в силу после перезапуска ANsearch.",
+      buttons: ["ОК"]
+    });
+  }
+  if (key === "maxActiveTabs") enforceTabLimit();
+});
+
+// ---- IPC: bookmarks ----
+ipcMain.handle("bookmarks:list", () => store.get("bookmarks"));
+ipcMain.on("bookmarks:add", (e, { url, title }) => {
+  const bookmarks = store.get("bookmarks");
+  if (!bookmarks.some((b) => b.url === url)) {
+    bookmarks.unshift({ url, title: title || url, ts: Date.now() });
+    store.set("bookmarks", bookmarks);
+  }
+});
+ipcMain.on("bookmarks:remove", (e, { url }) => {
+  store.set("bookmarks", store.get("bookmarks").filter((b) => b.url !== url));
+});
+
+// ---- IPC: history ----
+ipcMain.handle("history:list", () => store.get("history"));
+ipcMain.on("history:clear", () => store.set("history", []));
+
+// ---- IPC: extensions ----
+ipcMain.handle("extensions:list", () => store.get("extensions"));
+ipcMain.handle("extensions:add", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, { properties: ["openDirectory"] });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const folder = result.filePaths[0];
+  try {
+    const ext = await session.fromPartition("persist:ansearch").loadExtension(folder, { allowFileAccess: true });
+    const extensions = store.get("extensions");
+    extensions.push({ path: folder, name: ext.name, id: ext.id });
+    store.set("extensions", extensions);
+    return { ok: true, name: ext.name };
+  } catch (err) {
+    return { ok: false, error: String(err) };
+  }
+});
+ipcMain.on("extensions:remove", (e, { id }) => {
+  try {
+    session.fromPartition("persist:ansearch").removeExtension(id);
+  } catch (err) {
+    /* ignore */
+  }
+  store.set("extensions", store.get("extensions").filter((x) => x.id !== id));
+});
+
+ipcMain.on("shell:openExternal", (e, url) => shell.openExternal(url));
