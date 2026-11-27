@@ -21,4 +21,11 @@ const store = new Store({
   }
 });
 
+// Older builds defaulted the homepage to Google before DuckDuckGo became
+// the default search engine. If the user never explicitly changed it away
+// from that old stale default, bring existing installs up to date once.
+if (store.get("homepage") === "https://google.com") {
+  store.set("homepage", "https://duckduckgo.com/");
+}
+
 module.exports = store;

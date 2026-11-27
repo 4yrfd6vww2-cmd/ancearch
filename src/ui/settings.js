@@ -10,6 +10,7 @@ async function load() {
   document.getElementById("gpuToggle").checked = s.gpuEnabled !== false;
   document.getElementById("forceDarkToggle").checked = !!s.forceDarkWebsites;
   document.getElementById("maxTabsInput").value = s.maxActiveTabs || 6;
+  document.getElementById("homepageInput").value = s.homepage || "";
   document.getElementById("proxyServer").value = (s.proxy && s.proxy.server) || "";
   document.getElementById("proxyType").value = (s.proxy && s.proxy.type) || "socks5";
   document.getElementById("vlessUri").value = s.vlessUri || "";
@@ -28,6 +29,13 @@ document.getElementById("forceDarkToggle").onchange = (e) => {
   alert("Изменение вступит в силу после перезапуска ANsearch.");
 };
 document.getElementById("maxTabsInput").onchange = (e) => window.ansearch.setSetting("maxActiveTabs", parseInt(e.target.value, 10) || 6);
+
+document.getElementById("saveHomepageBtn").onclick = () => {
+  let url = document.getElementById("homepageInput").value.trim();
+  if (url && !/^https?:\/\//i.test(url)) url = "https://" + url;
+  window.ansearch.setSetting("homepage", url || "https://duckduckgo.com/");
+  alert("Сохранено. Откроется на новых вкладках и при запуске.");
+};
 
 document.getElementById("saveVlessBtn").onclick = () => {
   window.ansearch.setSetting("vlessUri", document.getElementById("vlessUri").value.trim());
