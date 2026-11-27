@@ -296,6 +296,13 @@ function startXray(vlessUri) {
     stopXray();
     xrayProcess = spawn(binPath, ["-config", configPath], { stdio: ["ignore", "pipe", "pipe"] });
     let settled = false;
+    xrayProcess.on("error", (err) => {
+      if (!settled) {
+        settled = true;
+        xrayProcess = null;
+        reject(new Error("Не удалось запустить Xray-core: " + err.message));
+      }
+    });
     xrayProcess.stderr.on("data", (d) => {
       if (!settled && /fatal|error/i.test(String(d))) {
         settled = true;
