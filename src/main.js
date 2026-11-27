@@ -9,6 +9,13 @@ if (store.get("gpuEnabled") === false) {
   app.disableHardwareAcceleration();
 }
 
+// Forces actual website content dark, not just the browser's own UI.
+// Must be set before app is ready, so toggling it needs a restart.
+if (store.get("forceDarkWebsites")) {
+  app.commandLine.appendSwitch("force-dark-mode");
+  app.commandLine.appendSwitch("enable-features", "WebContentsForceDark");
+}
+
 const CHROME_HEIGHT = 84; // px reserved at top for tab bar + address bar
 
 let mainWindow = null;

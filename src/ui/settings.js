@@ -8,6 +8,7 @@ async function load() {
   document.getElementById("themeToggle").checked = s.theme === "dark";
   document.getElementById("adblockToggle").checked = !!s.adblockEnabled;
   document.getElementById("gpuToggle").checked = s.gpuEnabled !== false;
+  document.getElementById("forceDarkToggle").checked = !!s.forceDarkWebsites;
   document.getElementById("maxTabsInput").value = s.maxActiveTabs || 6;
   document.getElementById("proxyServer").value = (s.proxy && s.proxy.server) || "";
   document.getElementById("proxyType").value = (s.proxy && s.proxy.type) || "socks5";
@@ -22,6 +23,10 @@ async function load() {
 document.getElementById("themeToggle").onchange = (e) => window.ansearch.setSetting("theme", e.target.checked ? "dark" : "light");
 document.getElementById("adblockToggle").onchange = (e) => window.ansearch.setSetting("adblockEnabled", e.target.checked);
 document.getElementById("gpuToggle").onchange = (e) => window.ansearch.setSetting("gpuEnabled", e.target.checked);
+document.getElementById("forceDarkToggle").onchange = (e) => {
+  window.ansearch.setSetting("forceDarkWebsites", e.target.checked);
+  alert("Изменение вступит в силу после перезапуска ANsearch.");
+};
 document.getElementById("maxTabsInput").onchange = (e) => window.ansearch.setSetting("maxActiveTabs", parseInt(e.target.value, 10) || 6);
 
 document.getElementById("saveVlessBtn").onclick = () => {

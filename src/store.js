@@ -7,6 +7,7 @@ const store = new Store({
     adblockEnabled: true,
     maxActiveTabs: 6,
     gpuEnabled: true,
+    forceDarkWebsites: false,
     homepage: "https://duckduckgo.com/",
     bookmarks: [],
     history: [],
