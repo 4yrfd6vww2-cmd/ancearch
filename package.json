@@ -28,6 +28,13 @@
       "assets/**/*",
       "package.json"
     ],
+    "extraResources": [
+      {
+        "from": "resources/xray",
+        "to": "xray",
+        "filter": ["**/*"]
+      }
+    ],
     "win": {
       "target": ["nsis", "zip"]
     },

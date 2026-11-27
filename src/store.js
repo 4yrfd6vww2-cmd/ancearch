@@ -12,6 +12,7 @@ const store = new Store({
     history: [],
     extensions: [], // list of absolute folder paths loaded as unpacked extensions
     proxy: { server: "", type: "socks5" },
+    vlessUri: "",
     vpnEnabled: false,
     aiProvider: "anthropic",
     aiApiKey: "",

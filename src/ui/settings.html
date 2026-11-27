@@ -20,7 +20,10 @@
 
   <div class="section">
     <h3>VPN / Прокси</h3>
-    <p class="hint">Укажи адрес своего прокси или VPN-сервера (host:port). Кнопка VPN в браузере включает и выключает его.</p>
+    <p class="hint">Вставь свою VLESS-ссылку (vless://...) — кнопка VPN в браузере сама поднимет и выключит подключение.</p>
+    <label>VLESS-ссылка: <input type="text" id="vlessUri" placeholder="vless://..." style="width:100%" /></label>
+    <button id="saveVlessBtn">Сохранить</button>
+    <p class="hint" style="margin-top:12px">Или обычный прокси (если не VLESS):</p>
     <label>Адрес сервера: <input type="text" id="proxyServer" placeholder="например: 1.2.3.4:1080" style="width:220px" /></label>
     <label>Тип:
       <select id="proxyType">

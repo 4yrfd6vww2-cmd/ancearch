@@ -21,6 +21,13 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Download Xray-core (32-bit) for the VPN feature
+        shell: pwsh
+        run: |
+          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-windows-32.zip" -OutFile xray.zip
+          Expand-Archive -Path xray.zip -DestinationPath resources/xray -Force
+          Remove-Item xray.zip
+
       - name: Build Windows installer (32-bit, for Windows 7 compatibility)
         run: npx electron-builder --win --ia32 --publish never
 

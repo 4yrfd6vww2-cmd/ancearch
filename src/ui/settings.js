@@ -11,6 +11,7 @@ async function load() {
   document.getElementById("maxTabsInput").value = s.maxActiveTabs || 6;
   document.getElementById("proxyServer").value = (s.proxy && s.proxy.server) || "";
   document.getElementById("proxyType").value = (s.proxy && s.proxy.type) || "socks5";
+  document.getElementById("vlessUri").value = s.vlessUri || "";
   document.getElementById("aiProvider").value = s.aiProvider || "anthropic";
   document.getElementById("aiApiKey").value = s.aiApiKey || "";
   refreshBookmarks();
@@ -22,6 +23,11 @@ document.getElementById("themeToggle").onchange = (e) => window.ansearch.setSett
 document.getElementById("adblockToggle").onchange = (e) => window.ansearch.setSetting("adblockEnabled", e.target.checked);
 document.getElementById("gpuToggle").onchange = (e) => window.ansearch.setSetting("gpuEnabled", e.target.checked);
 document.getElementById("maxTabsInput").onchange = (e) => window.ansearch.setSetting("maxActiveTabs", parseInt(e.target.value, 10) || 6);
+
+document.getElementById("saveVlessBtn").onclick = () => {
+  window.ansearch.setSetting("vlessUri", document.getElementById("vlessUri").value.trim());
+  alert("Сохранено. Включай/выключай кнопкой VPN в браузере.");
+};
 
 document.getElementById("saveProxyBtn").onclick = () => {
   window.ansearch.setSetting("proxy", {

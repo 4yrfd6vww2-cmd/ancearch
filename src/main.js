@@ -247,15 +247,89 @@ function openAiWindow() {
   aiWindow.on("closed", () => (aiWindow = null));
 }
 
-function applyVpnState() {
+// ---- VLESS/Xray-core VPN support ----
+const { spawn } = require("child_process");
+const fs = require("fs");
+const { buildXrayConfig } = require("./vless");
+
+const XRAY_SOCKS_PORT = 11080;
+let xrayProcess = null;
+
+function getXrayBinaryPath() {
+  const base = app.isPackaged ? path.join(process.resourcesPath, "xray") : path.join(__dirname, "..", "resources", "xray");
+  return path.join(base, process.platform === "win32" ? "xray.exe" : "xray");
+}
+
+function stopXray() {
+  if (xrayProcess) {
+    try {
+      xrayProcess.kill();
+    } catch (e) {
+      /* ignore */
+    }
+    xrayProcess = null;
+  }
+}
+
+function startXray(vlessUri) {
+  return new Promise((resolve, reject) => {
+    let config;
+    try {
+      config = buildXrayConfig(vlessUri, XRAY_SOCKS_PORT);
+    } catch (e) {
+      return reject(e);
+    }
+    const binPath = getXrayBinaryPath();
+    if (!fs.existsSync(binPath)) {
+      return reject(new Error("Xray-core не найден в сборке (resources/xray)."));
+    }
+    const configPath = path.join(app.getPath("userData"), "xray-config.json");
+    fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+
+    stopXray();
+    xrayProcess = spawn(binPath, ["-config", configPath], { stdio: ["ignore", "pipe", "pipe"] });
+    let settled = false;
+    xrayProcess.stderr.on("data", (d) => {
+      if (!settled && /fatal|error/i.test(String(d))) {
+        settled = true;
+        reject(new Error(String(d).slice(0, 300)));
+      }
+    });
+    xrayProcess.on("exit", (code) => {
+      if (!settled && code !== 0) {
+        settled = true;
+        reject(new Error("Xray-core завершился с ошибкой (код " + code + ")"));
+      }
+    });
+    setTimeout(() => {
+      if (!settled) {
+        settled = true;
+        resolve();
+      }
+    }, 1200);
+  });
+}
+
+async function applyVpnState() {
   const enabled = store.get("vpnEnabled");
+  const vlessUri = store.get("vlessUri");
   const proxy = store.get("proxy") || {};
   const ses = session.fromPartition("persist:ansearch");
-  if (enabled && proxy.server) {
+
+  if (!enabled) {
+    ses.setProxy({ proxyRules: "" });
+    stopXray();
+    return;
+  }
+
+  if (vlessUri) {
+    await startXray(vlessUri);
+    ses.setProxy({ proxyRules: `socks5://127.0.0.1:${XRAY_SOCKS_PORT}` });
+  } else if (proxy.server) {
     const scheme = proxy.type === "socks5" ? "socks5" : proxy.type || "http";
     ses.setProxy({ proxyRules: `${scheme}://${proxy.server}` });
   } else {
-    ses.setProxy({ proxyRules: "" });
+    throw new Error("Укажи VLESS-ссылку или адрес прокси в Настройках.");
   }
 }
 
@@ -340,7 +414,7 @@ async function askAi(message, screenshotDataUrl) {
 
 app.whenReady().then(() => {
   createWindow();
-  applyVpnState();
+  applyVpnState().catch((e) => console.error("VPN autostart failed:", e.message));
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -350,6 +424,8 @@ app.whenReady().then(() => {
 app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
+
+app.on("before-quit", () => stopXray());
 
 // ---- IPC: window controls ----
 ipcMain.on("window:minimize", () => mainWindow.minimize());
@@ -453,16 +529,27 @@ ipcMain.on("window:openSettings", () => openSettingsWindow());
 ipcMain.on("window:openAi", () => openAiWindow());
 
 // ---- IPC: VPN ----
-ipcMain.handle("vpn:getStatus", () => ({ enabled: store.get("vpnEnabled"), proxy: store.get("proxy") }));
-ipcMain.handle("vpn:toggle", () => {
+ipcMain.handle("vpn:getStatus", () => ({
+  enabled: store.get("vpnEnabled"),
+  proxy: store.get("proxy"),
+  vlessUri: store.get("vlessUri")
+}));
+ipcMain.handle("vpn:toggle", async () => {
+  const vlessUri = store.get("vlessUri");
   const proxy = store.get("proxy") || {};
-  if (!proxy.server) {
-    return { ok: false, error: "Сначала укажи адрес прокси/VPN в Настройках." };
+  if (!vlessUri && !proxy.server) {
+    return { ok: false, error: "Сначала укажи VLESS-ссылку или адрес прокси в Настройках." };
   }
   const next = !store.get("vpnEnabled");
   store.set("vpnEnabled", next);
-  applyVpnState();
-  return { ok: true, enabled: next };
+  try {
+    await applyVpnState();
+    return { ok: true, enabled: next };
+  } catch (e) {
+    store.set("vpnEnabled", false);
+    await applyVpnState().catch(() => {});
+    return { ok: false, error: e.message };
+  }
 });
 
 // ---- IPC: screenshot ----
