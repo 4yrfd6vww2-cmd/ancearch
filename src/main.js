@@ -396,6 +396,19 @@ async function askAi(message, screenshotDataUrl) {
       { model: "claude-sonnet-4-5", max_tokens: 1024, messages: [{ role: "user", content }] }
     );
     return resp.content?.map((c) => c.text).join("\n") || "(пустой ответ)";
+  } else if (provider === "gemini") {
+    const parts = [{ text: message || "Опиши, что видно на скриншоте, и предложи как помочь." }];
+    if (screenshotDataUrl) {
+      const base64 = screenshotDataUrl.split(",")[1];
+      parts.push({ inline_data: { mime_type: "image/png", data: base64 } });
+    }
+    const resp = await httpsPostJson(
+      "generativelanguage.googleapis.com",
+      `/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
+      {},
+      { contents: [{ parts }] }
+    );
+    return resp.candidates?.[0]?.content?.parts?.map((p) => p.text).join("\n") || "(пустой ответ)";
   } else {
     const content = [];
     content.push({ type: "text", text: message || "Опиши, что видно на скриншоте, и предложи как помочь." });
