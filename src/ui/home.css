@@ -1,0 +1,263 @@
+/* AN search — customizable home dashboard. Reuses the --bg/--fg/--accent/
+   --border variables from index.css so it always matches the app's theme
+   and accent color; everything below is layout + the glass/photo look. */
+
+html, body { height: 100%; }
+
+/* color-mix() needs Chromium 111+; this app is pinned to Electron 22
+   (Chromium 108) for Windows 7 support, so the glass tint is a plain
+   rgba fallback instead, switched the same way --accent is. */
+:root { --glass: rgba(255, 255, 255, 0.75); }
+body.dark { --glass: rgba(255, 255, 255, 0.08); }
+
+#bgLayer {
+  position: fixed;
+  inset: -30px;
+  background-size: cover;
+  background-position: center;
+  background-color: var(--bg);
+  filter: blur(var(--home-blur, 24px));
+  transition: filter 0.2s ease;
+  z-index: 0;
+}
+
+#content {
+  position: relative;
+  z-index: 1;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 28px;
+  padding: 40px 24px;
+}
+
+#brand {
+  font-size: 15px;
+  font-weight: 600;
+  letter-spacing: 0.35em;
+  text-transform: uppercase;
+  color: var(--fg-muted);
+  position: absolute;
+  top: 28px;
+  left: 50%;
+  transform: translateX(-50%);
+}
+
+#clock {
+  text-align: center;
+  user-select: none;
+}
+#clock.hidden { display: none; }
+#clockTime {
+  font-size: 64px;
+  font-weight: 200;
+  line-height: 1;
+  color: var(--fg);
+  letter-spacing: 0.02em;
+}
+#clockDate {
+  margin-top: 6px;
+  font-size: 14px;
+  color: var(--fg-muted);
+  text-transform: capitalize;
+}
+
+#searchForm {
+  display: flex;
+  width: min(560px, 90vw);
+  gap: 8px;
+}
+#searchInput {
+  flex: 1;
+  padding: 14px 18px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: var(--fg);
+  font-size: 15px;
+  outline: none;
+}
+#searchInput:focus { border-color: var(--accent); }
+#searchForm button {
+  padding: 0 22px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--accent);
+  color: var(--bg);
+  font-size: 14px;
+  cursor: pointer;
+}
+
+#shortcuts {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 14px;
+  width: min(640px, 92vw);
+}
+.tile {
+  position: relative;
+  width: 86px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  background: none;
+  border: none;
+  padding: 0;
+}
+.tileIcon {
+  width: 56px;
+  height: 56px;
+  border-radius: 18px;
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  border: 1px solid var(--border);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  font-weight: 600;
+  color: var(--fg);
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.tile:hover .tileIcon { transform: translateY(-2px); border-color: var(--accent); }
+.tileLabel {
+  font-size: 12px;
+  color: var(--fg-muted);
+  max-width: 86px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tileRemove {
+  position: absolute;
+  top: -6px;
+  right: 10px;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  border: none;
+  background: var(--bg-alt);
+  color: var(--fg-muted);
+  font-size: 11px;
+  line-height: 18px;
+  display: none;
+}
+body.editingShortcuts .tileRemove { display: block; }
+.tileAdd .tileIcon { font-weight: 300; font-size: 26px; border-style: dashed; }
+
+#editBtn, #aiFab {
+  position: fixed;
+  z-index: 2;
+  border: 1px solid var(--border);
+  background: var(--glass);
+  -webkit-backdrop-filter: blur(18px);
+  backdrop-filter: blur(18px);
+  color: var(--fg);
+  cursor: pointer;
+}
+#editBtn {
+  top: 20px;
+  right: 20px;
+  padding: 8px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+}
+#aiFab {
+  bottom: 24px;
+  right: 24px;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  font-size: 13px;
+  font-weight: 600;
+}
+
+#editPanel, #addShortcutModal {
+  position: fixed;
+  inset: 0;
+  z-index: 5;
+  background: rgba(0, 0, 0, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+#editPanel.hidden, #addShortcutModal.hidden { display: none; }
+
+#editPanelInner, #addShortcutInner {
+  width: min(380px, 90vw);
+  background: var(--bg-alt);
+  border: 1px solid var(--border);
+  border-radius: 16px;
+  padding: 20px;
+  color: var(--fg);
+}
+#editPanelInner h3, #addShortcutInner h3 {
+  margin: 0 0 14px;
+  font-size: 15px;
+  font-weight: 600;
+}
+.editRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px;
+}
+.editRow:last-of-type { border-bottom: none; }
+.editRow .hint { color: var(--fg-muted); font-size: 12px; }
+.editRowActions { display: flex; gap: 8px; }
+.editRowActions button, #closeEditBtn {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  padding: 6px 10px;
+  border-radius: 8px;
+  font-size: 12px;
+  cursor: pointer;
+}
+#closeEditBtn { width: 100%; margin-top: 14px; }
+
+.switch { position: relative; display: inline-block; width: 36px; height: 20px; }
+.switch input { opacity: 0; width: 0; height: 0; }
+.switch span {
+  position: absolute; inset: 0; border-radius: 999px;
+  background: var(--border); transition: 0.15s;
+}
+.switch span::before {
+  content: ""; position: absolute; width: 16px; height: 16px; left: 2px; top: 2px;
+  border-radius: 50%; background: var(--bg); transition: 0.15s;
+}
+.switch input:checked + span { background: var(--accent); }
+.switch input:checked + span::before { transform: translateX(16px); }
+
+#addShortcutInner input {
+  width: 100%;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg);
+  color: var(--fg);
+  font-size: 13px;
+}
+.modalActions { display: flex; justify-content: flex-end; gap: 8px; }
+.modalActions button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--fg);
+  padding: 8px 14px;
+  border-radius: 8px;
+  font-size: 13px;
+  cursor: pointer;
+}
+#shortcutSaveBtn { background: var(--accent); color: var(--bg); border-color: var(--accent); }

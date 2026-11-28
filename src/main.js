@@ -1,5 +1,6 @@
 const { app, BrowserWindow, BrowserView, ipcMain, session, dialog, shell } = require("electron");
 const path = require("path");
+const { pathToFileURL } = require("url");
 const https = require("https");
 const { SocksProxyAgent } = require("socks-proxy-agent");
 const store = require("./store");
@@ -18,6 +19,10 @@ if (store.get("forceDarkWebsites")) {
 }
 
 const CHROME_HEIGHT = 84; // px reserved at top for tab bar + address bar
+
+// Local, fully-customizable new-tab/home dashboard — replaces loading the
+// configured search engine directly as the first thing every tab shows.
+const HOME_URL = pathToFileURL(path.join(__dirname, "ui", "home.html")).toString();
 
 let mainWindow = null;
 let tabs = []; // { id, view, title, url, isPrivate, lastActive }
@@ -89,7 +94,11 @@ function createViewForTab(tab) {
     webPreferences: {
       session: ses,
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      // Exposes a small API to our own home.html dashboard only; the
+      // preload script itself refuses to run for any other page, so
+      // ordinary web content loaded in this same tab later gets nothing.
+      preload: path.join(__dirname, "homePreload.js")
     }
   });
   tab.view = view;
@@ -158,7 +167,7 @@ function createTab(url, isPrivate = false) {
   const id = nextTabId++;
   const tab = {
     id,
-    url: url || store.get("homepage"),
+    url: url || HOME_URL,
     title: "Новая вкладка",
     isPrivate,
     lastActive: Date.now(),
@@ -205,7 +214,7 @@ function createWindow() {
   mainWindow.on("resize", layoutActiveView);
 
   mainWindow.webContents.on("did-finish-load", () => {
-    createTab(store.get("homepage"));
+    createTab(HOME_URL);
   });
 }
 
@@ -574,6 +583,24 @@ ipcMain.on("settings:set", (e, { key, value }) => {
   }
   if (key === "maxActiveTabs") enforceTabLimit();
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings:updated");
+});
+
+// ---- IPC: home dashboard ----
+ipcMain.handle("home:chooseBackground", async () => {
+  const result = await dialog.showOpenDialog(mainWindow, {
+    title: "Выберите фон для главного экрана",
+    properties: ["openFile"],
+    filters: [{ name: "Изображения", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }]
+  });
+  if (result.canceled || !result.filePaths[0]) return null;
+  const filePath = result.filePaths[0];
+  const ext = path.extname(filePath).slice(1).toLowerCase();
+  const mime = ext === "jpg" ? "jpeg" : ext;
+  const data = fs.readFileSync(filePath);
+  const dataUrl = `data:image/${mime};base64,${data.toString("base64")}`;
+  store.set("homeBackground", dataUrl);
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings:updated");
+  return dataUrl;
 });
 
 // ---- IPC: bookmarks ----

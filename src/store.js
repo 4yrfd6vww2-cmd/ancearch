@@ -11,6 +11,15 @@ const store = new Store({
     homepage: "https://duckduckgo.com/",
     accentColor: "",
     customCss: "",
+    homeBackground: "",
+    homeBlur: 24,
+    homeShowClock: true,
+    homeShortcuts: [
+      { title: "YouTube", url: "https://youtube.com" },
+      { title: "Wikipedia", url: "https://ru.wikipedia.org" },
+      { title: "GitHub", url: "https://github.com" },
+      { title: "Translate", url: "https://translate.google.com" }
+    ],
     bookmarks: [],
     history: [],
     extensions: [], // list of absolute folder paths loaded as unpacked extensions

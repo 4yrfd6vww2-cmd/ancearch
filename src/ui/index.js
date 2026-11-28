@@ -72,7 +72,10 @@ refreshVpnButton();
 async function applyTheme() {
   const s = await window.ansearch.getSettings();
   document.body.classList.toggle("dark", s.theme === "dark");
-  document.documentElement.style.setProperty("--accent", s.accentColor || "");
+  // Set on <body>, not <html>: the body.dark stylesheet rule re-declares
+  // --accent scoped to <body>, so an inline override has to live on the
+  // same element to win over it.
+  document.body.style.setProperty("--accent", s.accentColor || "");
   let styleEl = document.getElementById("customCssStyle");
   if (!styleEl) {
     styleEl = document.createElement("style");

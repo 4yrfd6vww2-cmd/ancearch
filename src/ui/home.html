@@ -1,0 +1,80 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<title>AN search</title>
+<link rel="stylesheet" href="index.css" />
+<link rel="stylesheet" href="home.css" />
+</head>
+<body class="dark">
+  <div id="bgLayer"></div>
+
+  <button id="editBtn" title="Настроить главный экран">Настроить</button>
+
+  <main id="content">
+    <div id="clock">
+      <div id="clockTime">00:00</div>
+      <div id="clockDate"></div>
+    </div>
+
+    <div id="brand">AN search</div>
+
+    <form id="searchForm">
+      <input id="searchInput" type="text" placeholder="Поиск или адрес сайта" autofocus />
+      <button type="submit">Найти</button>
+    </form>
+
+    <div id="shortcuts"></div>
+  </main>
+
+  <button id="aiFab" title="Открыть чат с ИИ">ИИ</button>
+
+  <div id="editPanel" class="hidden">
+    <div id="editPanelInner">
+      <h3>Настроить главный экран</h3>
+
+      <div class="editRow">
+        <span>Фон</span>
+        <div class="editRowActions">
+          <button id="pickBgBtn">Выбрать фото</button>
+          <button id="clearBgBtn">Убрать фон</button>
+        </div>
+      </div>
+
+      <div class="editRow">
+        <span>Размытие фона</span>
+        <input id="blurRange" type="range" min="0" max="40" step="1" />
+      </div>
+
+      <div class="editRow">
+        <span>Часы</span>
+        <label class="switch">
+          <input id="clockToggle" type="checkbox" />
+          <span></span>
+        </label>
+      </div>
+
+      <div class="editRow">
+        <span>Ссылки</span>
+        <span class="hint">Нажмите × на плитке, чтобы удалить</span>
+      </div>
+
+      <button id="closeEditBtn">Готово</button>
+    </div>
+  </div>
+
+  <div id="addShortcutModal" class="hidden">
+    <div id="addShortcutInner">
+      <h3>Новая ссылка</h3>
+      <input id="shortcutTitle" type="text" placeholder="Название" />
+      <input id="shortcutUrl" type="text" placeholder="Адрес сайта" />
+      <div class="modalActions">
+        <button id="shortcutCancelBtn">Отмена</button>
+        <button id="shortcutSaveBtn">Добавить</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="home.js"></script>
+</body>
+</html>
