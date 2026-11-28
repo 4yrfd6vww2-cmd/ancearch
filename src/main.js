@@ -1,6 +1,7 @@
 const { app, BrowserWindow, BrowserView, ipcMain, session, dialog, shell } = require("electron");
 const path = require("path");
 const https = require("https");
+const { SocksProxyAgent } = require("socks-proxy-agent");
 const store = require("./store");
 const adblockDomains = require("./adblock");
 
@@ -396,11 +397,20 @@ function captureActiveTabScreenshot() {
 function httpsPostJson(hostname, path_, headers, bodyObj) {
   return new Promise((resolve, reject) => {
     const body = JSON.stringify(bodyObj);
+    // Route through the same VLESS/Xray-core SOCKS5 proxy the browser uses,
+    // so the AI assistant also works for providers blocked without a VPN —
+    // otherwise this Node-level request would bypass session.setProxy()
+    // entirely and go out directly.
+    const agent =
+      store.get("vpnEnabled") && xrayProcess
+        ? new SocksProxyAgent(`socks5h://127.0.0.1:${XRAY_SOCKS_PORT}`)
+        : undefined;
     const req = https.request(
       {
         hostname,
         path: path_,
         method: "POST",
+        agent,
         headers: { "Content-Type": "application/json", "Content-Length": Buffer.byteLength(body), ...headers }
       },
       (res) => {
