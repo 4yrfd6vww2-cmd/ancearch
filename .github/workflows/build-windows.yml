@@ -21,6 +21,19 @@ jobs:
       - name: Install dependencies
         run: npm install
 
+      - name: Give this build its own version number
+        shell: pwsh
+        run: |
+          # package.json's version never changed between builds, so the
+          # Windows installer could see "same version already installed"
+          # and skip overwriting some files — likely why old bugs kept
+          # showing up after installing a build that actually fixed them.
+          # Each run number makes every build a distinct, strictly newer
+          # version, so the installer always performs a real upgrade.
+          $json = Get-Content package.json -Raw | ConvertFrom-Json
+          $json.version = "0.1." + "${{ github.run_number }}"
+          $json | ConvertTo-Json -Depth 10 | Set-Content package.json
+
       - name: Download Xray-core (32-bit, Windows 7 build) for the VPN feature
         shell: pwsh
         run: |
