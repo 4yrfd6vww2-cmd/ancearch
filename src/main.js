@@ -468,6 +468,26 @@ async function askAi(message, screenshotDataUrl) {
       { contents: [{ parts }] }
     );
     return resp.candidates?.[0]?.content?.parts?.map((p) => p.text).join("\n") || "(пустой ответ)";
+  } else if (provider === "groq") {
+    // Groq's free tier needs no card and no phone number (just email/GitHub),
+    // and its API is OpenAI-compatible, so this mirrors the openai branch
+    // below with a different host/model.
+    const content = [];
+    content.push({ type: "text", text: message || "Опиши, что видно на скриншоте, и предложи как помочь." });
+    if (screenshotDataUrl) {
+      content.push({ type: "image_url", image_url: { url: screenshotDataUrl } });
+    }
+    const resp = await httpsPostJson(
+      "api.groq.com",
+      "/openai/v1/chat/completions",
+      { Authorization: `Bearer ${apiKey}` },
+      {
+        model: screenshotDataUrl ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile",
+        max_tokens: 1024,
+        messages: [{ role: "user", content }]
+      }
+    );
+    return resp.choices?.[0]?.message?.content || "(пустой ответ)";
   } else {
     const content = [];
     content.push({ type: "text", text: message || "Опиши, что видно на скриншоте, и предложи как помочь." });

@@ -17,7 +17,7 @@ const store = new Store({
     proxy: { server: "", type: "socks5" },
     vlessUri: "",
     vpnEnabled: false,
-    aiProvider: "gemini",
+    aiProvider: "groq",
     aiApiKey: "",
     aiHistory: []
   }
