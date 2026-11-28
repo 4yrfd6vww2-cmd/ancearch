@@ -76,6 +76,11 @@ async function applyTheme() {
   // --accent scoped to <body>, so an inline override has to live on the
   // same element to win over it.
   document.body.style.setProperty("--accent", s.accentColor || "");
+  document.body.classList.remove("style-liquidGlass", "style-nothingUi");
+  if (s.visualStyle === "liquidGlass" || s.visualStyle === "nothingUi") {
+    document.body.classList.add("style-" + s.visualStyle);
+  }
+  if (typeof applyI18n === "function") applyI18n(s.uiLanguage);
   let styleEl = document.getElementById("customCssStyle");
   if (!styleEl) {
     styleEl = document.createElement("style");

@@ -3,86 +3,155 @@
 <head>
 <meta charset="UTF-8" />
 <title>Настройки ANsearch</title>
+<link rel="stylesheet" href="index.css" />
+<link rel="stylesheet" href="theme.css" />
 <link rel="stylesheet" href="settings.css" />
 </head>
-<body>
-  <h2>Настройки ANsearch</h2>
+<body class="dark">
+  <div id="shell">
+    <nav id="settingsNav">
+      <div id="settingsBrand" data-i18n="settingsTitle">Настройки ANsearch</div>
+      <button class="navItem active" data-tab="general" data-i18n="tabGeneral">Общие</button>
+      <button class="navItem" data-tab="appearance" data-i18n="tabAppearance">Внешний вид</button>
+      <button class="navItem" data-tab="performance" data-i18n="tabPerformance">Производительность</button>
+      <button class="navItem" data-tab="ai" data-i18n="tabAi">ИИ-помощник</button>
+      <button class="navItem" data-tab="vpn" data-i18n="tabVpn">VPN и прокси</button>
+      <button class="navItem" data-tab="extensions" data-i18n="tabExtensions">Расширения</button>
+      <button class="navItem" data-tab="bookmarks" data-i18n="tabBookmarksHistory">Закладки и история</button>
+    </nav>
 
-  <div class="section">
-    <h3>Общие</h3>
-    <label><input type="checkbox" id="themeToggle" /> Тёмная тема</label>
-    <label><input type="checkbox" id="adblockToggle" /> Блокировщик рекламы</label>
-    <label><input type="checkbox" id="gpuToggle" /> Аппаратное ускорение (GPU)</label>
-    <label><input type="checkbox" id="forceDarkToggle" /> Тёмная тема для самих сайтов (нужен перезапуск ANsearch)</label>
-    <label>Макс. активных вкладок:
-      <input type="number" id="maxTabsInput" min="1" max="50" style="width:50px" />
-    </label>
-    <label>Домашняя страница / поисковик:
-      <input type="text" id="homepageInput" placeholder="https://duckduckgo.com/" style="width:260px" />
-    </label>
-    <button id="saveHomepageBtn">Сохранить</button>
+    <div id="settingsPanels">
+      <section class="settingsPanel" data-panel="general">
+        <h2 data-i18n="tabGeneral">Общие</h2>
+        <div class="row">
+          <label data-i18n="homepageLabel">Домашняя страница / поисковик</label>
+          <div class="rowActions">
+            <input type="text" id="homepageInput" data-i18n-placeholder="homepageLabel" placeholder="https://duckduckgo.com/" />
+            <button id="saveHomepageBtn" data-i18n="saveBtn">Сохранить</button>
+          </div>
+        </div>
+        <div class="row">
+          <label data-i18n="languageLabel">Язык интерфейса</label>
+          <select id="languageSelect">
+            <option value="ru">Русский</option>
+            <option value="en">English</option>
+          </select>
+        </div>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="appearance">
+        <h2 data-i18n="tabAppearance">Внешний вид</h2>
+        <p class="hint" data-i18n="appearanceHint">Цвет акцента, CSS и оформление применяются сразу, без перезапуска.</p>
+        <label class="rowCheck"><input type="checkbox" id="themeToggle" /> <span data-i18n="themeToggle">Тёмная тема</span></label>
+        <label class="rowCheck"><input type="checkbox" id="forceDarkToggle" /> <span data-i18n="forceDarkToggle">Тёмная тема для самих сайтов (нужен перезапуск)</span></label>
+
+        <div class="row">
+          <label data-i18n="styleLabel">Оформление</label>
+          <div id="stylePicker">
+            <button class="styleOption" data-style="minimal" data-i18n="styleMinimal">Минимализм</button>
+            <button class="styleOption" data-style="liquidGlass" data-i18n="styleLiquidGlass">Liquid Glass</button>
+            <button class="styleOption" data-style="nothingUi" data-i18n="styleNothingUi">Nothing UI</button>
+          </div>
+        </div>
+
+        <div class="row">
+          <label data-i18n="accentLabel">Цвет акцента</label>
+          <div class="rowActions">
+            <input type="color" id="accentColorInput" />
+            <button id="resetAccentBtn" data-i18n="resetBtn">Сбросить</button>
+          </div>
+        </div>
+
+        <div class="row column">
+          <label data-i18n="customCssLabel">Свой CSS</label>
+          <textarea id="customCssInput" rows="6" placeholder="#toolbar { ... }"></textarea>
+          <button id="saveAppearanceBtn" data-i18n="applyBtn">Применить</button>
+        </div>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="performance">
+        <h2 data-i18n="tabPerformance">Производительность</h2>
+        <label class="rowCheck"><input type="checkbox" id="adblockToggle" /> <span data-i18n="adblockToggle">Блокировщик рекламы</span></label>
+        <label class="rowCheck"><input type="checkbox" id="gpuToggle" /> <span data-i18n="gpuToggle">Аппаратное ускорение (GPU)</span></label>
+        <div class="row">
+          <label data-i18n="maxTabsLabel">Макс. активных вкладок</label>
+          <input type="number" id="maxTabsInput" min="1" max="50" style="width:70px" />
+        </div>
+        <p class="hint" data-i18n="maxTabsHint">Остальные вкладки «замораживаются», чтобы не занимать память — важно при 2 ГБ ОЗУ.</p>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="ai">
+        <h2 data-i18n="tabAi">ИИ-помощник</h2>
+        <p class="hint" data-i18n="aiHint">Нужен API-ключ, чтобы кнопка «ИИ» заработала. Groq — бесплатный, без карты и телефона (console.groq.com/keys).</p>
+        <div class="row">
+          <label data-i18n="providerLabel">Провайдер</label>
+          <select id="aiProvider">
+            <option value="groq">Groq (бесплатно, без карты и телефона)</option>
+            <option value="gemini">Google Gemini (бесплатно, нужен VPN не из РФ)</option>
+            <option value="anthropic">Anthropic (Claude)</option>
+            <option value="openai">OpenAI (ChatGPT)</option>
+          </select>
+        </div>
+        <div class="row">
+          <label data-i18n="apiKeyLabel">API-ключ</label>
+          <input type="password" id="aiApiKey" style="width:280px" />
+        </div>
+        <button id="saveAiBtn" data-i18n="saveBtn">Сохранить</button>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="vpn">
+        <h2 data-i18n="tabVpn">VPN и прокси</h2>
+        <p class="hint" data-i18n="vlessHint">Вставь свою VLESS-ссылку (vless://...) — кнопка VPN в браузере сама поднимет и выключит подключение.</p>
+        <div class="row">
+          <label data-i18n="vlessLabel">VLESS-ссылка</label>
+          <input type="text" id="vlessUri" placeholder="vless://..." />
+        </div>
+        <button id="saveVlessBtn" data-i18n="saveBtn">Сохранить</button>
+
+        <p class="hint" style="margin-top:18px" data-i18n="proxyHint">Или обычный прокси (если не VLESS):</p>
+        <div class="row">
+          <label data-i18n="proxyServerLabel">Адрес сервера</label>
+          <input type="text" id="proxyServer" placeholder="1.2.3.4:1080" style="width:220px" />
+        </div>
+        <div class="row">
+          <label data-i18n="proxyTypeLabel">Тип</label>
+          <select id="proxyType">
+            <option value="socks5">SOCKS5</option>
+            <option value="http">HTTP</option>
+            <option value="https">HTTPS</option>
+          </select>
+        </div>
+        <button id="saveProxyBtn" data-i18n="saveBtn">Сохранить</button>
+
+        <div class="card" style="margin-top:22px">
+          <h3 data-i18n="fakeIpTitle">Подмена IP (визуально)</h3>
+          <p class="hint warn" data-i18n="fakeIpWarning">Это НЕ работает как VPN — реальный трафик не идёт через другой IP, меняется только то, что показано здесь, для вида.</p>
+          <p><span data-i18n="fakeIpCurrentLabel">Текущий показываемый IP:</span> <strong id="fakeIpValue">—</strong></p>
+          <div class="rowActions">
+            <button id="generateFakeIpBtn" data-i18n="fakeIpGenerate">Создать виртуальный IP</button>
+            <button id="clearFakeIpBtn" data-i18n="fakeIpClear">Убрать</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="extensions">
+        <h2 data-i18n="tabExtensions">Расширения</h2>
+        <button id="addExtensionBtn" data-i18n="addExtensionBtn">Добавить расширение (папка)</button>
+        <ul id="extensionsList" class="list"></ul>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="bookmarks">
+        <h2 data-i18n="tabBookmarksHistory">Закладки и история</h2>
+        <h3 data-i18n="bookmarksLabel">Закладки</h3>
+        <ul id="bookmarksList" class="list"></ul>
+        <h3 style="margin-top:18px" data-i18n="historyLabel">История</h3>
+        <button id="clearHistoryBtn" data-i18n="clearHistoryBtn">Очистить историю</button>
+        <ul id="historyList" class="list"></ul>
+      </section>
+    </div>
   </div>
 
-  <div class="section">
-    <h3>Внешний вид</h3>
-    <p class="hint">Цвет акцента и свой CSS — применяются сразу, без перезапуска.</p>
-    <label>Цвет акцента: <input type="color" id="accentColorInput" /></label>
-    <button id="resetAccentBtn">Сбросить</button>
-    <label style="display:block;margin-top:8px">Свой CSS:
-      <textarea id="customCssInput" rows="5" style="width:100%;font-family:monospace;font-size:12px" placeholder="#toolbar { ... }"></textarea>
-    </label>
-    <button id="saveAppearanceBtn">Применить</button>
-  </div>
-
-  <div class="section">
-    <h3>VPN / Прокси</h3>
-    <p class="hint">Вставь свою VLESS-ссылку (vless://...) — кнопка VPN в браузере сама поднимет и выключит подключение.</p>
-    <label>VLESS-ссылка: <input type="text" id="vlessUri" placeholder="vless://..." style="width:100%" /></label>
-    <button id="saveVlessBtn">Сохранить</button>
-    <p class="hint" style="margin-top:12px">Или обычный прокси (если не VLESS):</p>
-    <label>Адрес сервера: <input type="text" id="proxyServer" placeholder="например: 1.2.3.4:1080" style="width:220px" /></label>
-    <label>Тип:
-      <select id="proxyType">
-        <option value="socks5">SOCKS5</option>
-        <option value="http">HTTP</option>
-        <option value="https">HTTPS</option>
-      </select>
-    </label>
-    <button id="saveProxyBtn">Сохранить</button>
-  </div>
-
-  <div class="section">
-    <h3>ИИ-помощник</h3>
-    <p class="hint">Нужен API-ключ, чтобы кнопка "ИИ" заработала. Groq — бесплатный, без карты и телефона, регистрация по почте (console.groq.com/keys).</p>
-    <label>Провайдер:
-      <select id="aiProvider">
-        <option value="groq">Groq (бесплатно, без карты и телефона)</option>
-        <option value="gemini">Google Gemini (бесплатно, нужен VPN не из РФ)</option>
-        <option value="anthropic">Anthropic (Claude)</option>
-        <option value="openai">OpenAI (ChatGPT)</option>
-      </select>
-    </label>
-    <label>API-ключ: <input type="password" id="aiApiKey" style="width:260px" /></label>
-    <button id="saveAiBtn">Сохранить</button>
-  </div>
-
-  <div class="section">
-    <h3>Расширения</h3>
-    <button id="addExtensionBtn">Добавить расширение (папка)</button>
-    <ul id="extensionsList"></ul>
-  </div>
-
-  <div class="section">
-    <h3>Закладки</h3>
-    <ul id="bookmarksList"></ul>
-  </div>
-
-  <div class="section">
-    <h3>История</h3>
-    <button id="clearHistoryBtn">Очистить историю</button>
-    <ul id="historyList"></ul>
-  </div>
-
+  <script src="i18n.js"></script>
   <script src="settings.js"></script>
 </body>
 </html>

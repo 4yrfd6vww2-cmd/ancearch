@@ -3,16 +3,19 @@
 <head>
 <meta charset="UTF-8" />
 <title>ИИ-помощник ANsearch</title>
+<link rel="stylesheet" href="index.css" />
+<link rel="stylesheet" href="theme.css" />
 <link rel="stylesheet" href="ai.css" />
 </head>
-<body>
+<body class="dark">
   <div id="chat"></div>
   <div id="statusLine" class="hidden"></div>
   <div id="inputRow">
-    <button id="screenshotBtn" title="Отправить скриншот текущей вкладки вместе с вопросом">+Скриншот</button>
-    <input id="messageInput" type="text" placeholder="Спроси что-нибудь или опиши проблему..." />
-    <button id="sendBtn">Отправить</button>
+    <button id="screenshotBtn" data-i18n="screenshotBtn" data-i18n-title="screenshotBtn" title="Отправить скриншот текущей вкладки вместе с вопросом">+Скриншот</button>
+    <input id="messageInput" type="text" data-i18n-placeholder="messagePlaceholder" placeholder="Спроси что-нибудь или опиши проблему..." />
+    <button id="sendBtn" data-i18n="sendBtn">Отправить</button>
   </div>
+  <script src="i18n.js"></script>
   <script src="ai.js"></script>
 </body>
 </html>

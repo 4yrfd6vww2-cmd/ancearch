@@ -1,4 +1,5 @@
-const api = window.ansearchHome;
+const api = window.ansearch;
+let currentLang = "ru";
 
 const bgLayer = document.getElementById("bgLayer");
 const shortcutsEl = document.getElementById("shortcuts");
@@ -11,6 +12,12 @@ let shortcuts = [];
 function applySettings(s) {
   document.body.classList.toggle("dark", s.theme === "dark");
   document.body.style.setProperty("--accent", s.accentColor || "");
+  document.body.classList.remove("style-liquidGlass", "style-nothingUi");
+  if (s.visualStyle === "liquidGlass" || s.visualStyle === "nothingUi") {
+    document.body.classList.add("style-" + s.visualStyle);
+  }
+  currentLang = s.uiLanguage === "en" ? "en" : "ru";
+  if (typeof applyI18n === "function") applyI18n(currentLang);
 
   bgLayer.style.backgroundImage = s.homeBackground ? `url("${s.homeBackground}")` : "none";
   bgLayer.style.filter = `blur(${Number.isFinite(s.homeBlur) ? s.homeBlur : 24}px)`;
@@ -33,8 +40,8 @@ function renderShortcuts() {
       <div class="tileLabel">${escapeHtml(sc.title || sc.url)}</div>
       <button class="tileRemove" title="Удалить">×</button>
     `;
-    tile.querySelector(".tileIcon").addEventListener("click", () => api.navigate(sc.url));
-    tile.querySelector(".tileLabel").addEventListener("click", () => api.navigate(sc.url));
+    tile.querySelector(".tileIcon").addEventListener("click", () => api.go(sc.url));
+    tile.querySelector(".tileLabel").addEventListener("click", () => api.go(sc.url));
     tile.querySelector(".tileRemove").addEventListener("click", (e) => {
       e.stopPropagation();
       shortcuts.splice(idx, 1);
@@ -46,7 +53,8 @@ function renderShortcuts() {
 
   const addTile = document.createElement("div");
   addTile.className = "tile tileAdd";
-  addTile.innerHTML = `<div class="tileIcon">+</div><div class="tileLabel">Добавить</div>`;
+  const addLabel = (typeof ANSEARCH_I18N !== "undefined" ? ANSEARCH_I18N.addTile[currentLang] : "Добавить");
+  addTile.innerHTML = `<div class="tileIcon">+</div><div class="tileLabel">${addLabel}</div>`;
   addTile.addEventListener("click", () => openAddShortcutModal());
   shortcutsEl.appendChild(addTile);
 }
@@ -59,8 +67,9 @@ function escapeHtml(str) {
 
 function tickClock() {
   const now = new Date();
-  clockTimeEl.textContent = now.toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" });
-  clockDateEl.textContent = now.toLocaleDateString("ru-RU", { weekday: "long", day: "numeric", month: "long" });
+  const locale = currentLang === "en" ? "en-US" : "ru-RU";
+  clockTimeEl.textContent = now.toLocaleTimeString(locale, { hour: "2-digit", minute: "2-digit" });
+  clockDateEl.textContent = now.toLocaleDateString(locale, { weekday: "long", day: "numeric", month: "long" });
 }
 tickClock();
 setInterval(tickClock, 1000 * 15);
@@ -69,7 +78,7 @@ setInterval(tickClock, 1000 * 15);
 document.getElementById("searchForm").addEventListener("submit", (e) => {
   e.preventDefault();
   const value = document.getElementById("searchInput").value.trim();
-  if (value) api.search(value);
+  if (value) api.go(value);
 });
 
 // ---- AI button ----

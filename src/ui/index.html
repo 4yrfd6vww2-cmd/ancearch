@@ -4,11 +4,12 @@
 <meta charset="UTF-8" />
 <title>ANsearch</title>
 <link rel="stylesheet" href="index.css" />
+<link rel="stylesheet" href="theme.css" />
 </head>
 <body>
   <div id="titlebar">
     <div id="tabs"></div>
-    <button id="newTabBtn" title="Новая вкладка">+</button>
+    <button id="newTabBtn" data-i18n-title="newTab" title="Новая вкладка">+</button>
     <div id="drag-region"></div>
     <div id="window-controls">
       <button id="min">_</button>
@@ -18,17 +19,18 @@
   </div>
 
   <div id="toolbar">
-    <button id="back">&lt;</button>
-    <button id="forward">&gt;</button>
-    <button id="reload">Обновить</button>
-    <input id="address" type="text" placeholder="Введите адрес или запрос" />
-    <button id="bookmarkBtn" title="В закладки">Закладка</button>
-    <button id="privateBtn" title="Приватная вкладка">Приват</button>
-    <button id="vpnBtn" title="VPN">VPN</button>
-    <button id="aiBtn" title="ИИ-помощник">ИИ</button>
-    <button id="menuBtn" title="Меню">Меню</button>
+    <button id="back" data-i18n-title="back">&lt;</button>
+    <button id="forward" data-i18n-title="forward">&gt;</button>
+    <button id="reload" data-i18n="reload">Обновить</button>
+    <input id="address" type="text" data-i18n-placeholder="addressPlaceholder" placeholder="Введите адрес или запрос" />
+    <button id="bookmarkBtn" data-i18n="bookmarkBtn" data-i18n-title="bookmarkBtn" title="В закладки">Закладка</button>
+    <button id="privateBtn" data-i18n="privateBtn" data-i18n-title="privateBtn" title="Приватная вкладка">Приват</button>
+    <button id="vpnBtn" data-i18n="vpnBtn" data-i18n-title="vpnBtn" title="VPN">VPN</button>
+    <button id="aiBtn" data-i18n="aiBtn" data-i18n-title="aiBtn" title="ИИ-помощник">ИИ</button>
+    <button id="menuBtn" data-i18n="menuBtn" data-i18n-title="menuBtn" title="Меню">Меню</button>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="index.js"></script>
 </body>
 </html>

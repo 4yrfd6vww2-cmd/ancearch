@@ -4,12 +4,13 @@
 <meta charset="UTF-8" />
 <title>AN search</title>
 <link rel="stylesheet" href="index.css" />
+<link rel="stylesheet" href="theme.css" />
 <link rel="stylesheet" href="home.css" />
 </head>
 <body class="dark">
   <div id="bgLayer"></div>
 
-  <button id="editBtn" title="Настроить главный экран">Настроить</button>
+  <button id="editBtn" data-i18n="editHome" data-i18n-title="editHomeTitle" title="Настроить главный экран">Настроить</button>
 
   <main id="content">
     <div id="clock">
@@ -17,37 +18,37 @@
       <div id="clockDate"></div>
     </div>
 
-    <div id="brand">AN search</div>
+    <div id="brand" data-i18n="brand">AN search</div>
 
     <form id="searchForm">
-      <input id="searchInput" type="text" placeholder="Поиск или адрес сайта" autofocus />
-      <button type="submit">Найти</button>
+      <input id="searchInput" type="text" data-i18n-placeholder="searchPlaceholder" placeholder="Поиск или адрес сайта" autofocus />
+      <button type="submit" data-i18n="searchSubmit">Найти</button>
     </form>
 
     <div id="shortcuts"></div>
   </main>
 
-  <button id="aiFab" title="Открыть чат с ИИ">ИИ</button>
+  <button id="aiFab" data-i18n-title="aiFabTitle" title="Открыть чат с ИИ">ИИ</button>
 
   <div id="editPanel" class="hidden">
     <div id="editPanelInner">
-      <h3>Настроить главный экран</h3>
+      <h3 data-i18n="editHomeTitle">Настроить главный экран</h3>
 
       <div class="editRow">
-        <span>Фон</span>
+        <span data-i18n="bgLabel">Фон</span>
         <div class="editRowActions">
-          <button id="pickBgBtn">Выбрать фото</button>
-          <button id="clearBgBtn">Убрать фон</button>
+          <button id="pickBgBtn" data-i18n="pickBg">Выбрать фото</button>
+          <button id="clearBgBtn" data-i18n="clearBg">Убрать фон</button>
         </div>
       </div>
 
       <div class="editRow">
-        <span>Размытие фона</span>
+        <span data-i18n="blurLabel">Размытие фона</span>
         <input id="blurRange" type="range" min="0" max="40" step="1" />
       </div>
 
       <div class="editRow">
-        <span>Часы</span>
+        <span data-i18n="clockLabel">Часы</span>
         <label class="switch">
           <input id="clockToggle" type="checkbox" />
           <span></span>
@@ -55,26 +56,27 @@
       </div>
 
       <div class="editRow">
-        <span>Ссылки</span>
-        <span class="hint">Нажмите × на плитке, чтобы удалить</span>
+        <span data-i18n="shortcutsLabel">Ссылки</span>
+        <span class="hint" data-i18n="shortcutsHint">Нажмите × на плитке, чтобы удалить</span>
       </div>
 
-      <button id="closeEditBtn">Готово</button>
+      <button id="closeEditBtn" data-i18n="doneBtn">Готово</button>
     </div>
   </div>
 
   <div id="addShortcutModal" class="hidden">
     <div id="addShortcutInner">
-      <h3>Новая ссылка</h3>
-      <input id="shortcutTitle" type="text" placeholder="Название" />
-      <input id="shortcutUrl" type="text" placeholder="Адрес сайта" />
+      <h3 data-i18n="addShortcutTitle">Новая ссылка</h3>
+      <input id="shortcutTitle" type="text" data-i18n-placeholder="shortcutTitlePh" placeholder="Название" />
+      <input id="shortcutUrl" type="text" data-i18n-placeholder="shortcutUrlPh" placeholder="Адрес сайта" />
       <div class="modalActions">
-        <button id="shortcutCancelBtn">Отмена</button>
-        <button id="shortcutSaveBtn">Добавить</button>
+        <button id="shortcutCancelBtn" data-i18n="cancelBtn">Отмена</button>
+        <button id="shortcutSaveBtn" data-i18n="addBtn">Добавить</button>
       </div>
     </div>
   </div>
 
+  <script src="i18n.js"></script>
   <script src="home.js"></script>
 </body>
 </html>

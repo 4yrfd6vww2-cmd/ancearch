@@ -23,6 +23,10 @@ const CHROME_HEIGHT = 84; // px reserved at top for tab bar + address bar
 // Local, fully-customizable new-tab/home dashboard — replaces loading the
 // configured search engine directly as the first thing every tab shows.
 const HOME_URL = pathToFileURL(path.join(__dirname, "ui", "home.html")).toString();
+// Settings and the AI assistant are regular tabs too now, not separate OS
+// windows — opening either just switches to (or creates) a tab for it.
+const SETTINGS_URL = pathToFileURL(path.join(__dirname, "ui", "settings.html")).toString();
+const AI_URL = pathToFileURL(path.join(__dirname, "ui", "ai.html")).toString();
 
 let mainWindow = null;
 let tabs = []; // { id, view, title, url, isPrivate, lastActive }
@@ -95,10 +99,11 @@ function createViewForTab(tab) {
       session: ses,
       contextIsolation: true,
       nodeIntegration: false,
-      // Exposes a small API to our own home.html dashboard only; the
-      // preload script itself refuses to run for any other page, so
-      // ordinary web content loaded in this same tab later gets nothing.
-      preload: path.join(__dirname, "homePreload.js")
+      // Same preload as the main chrome window. It only exposes the
+      // window.ansearch API for our own trusted local pages (home/
+      // settings/ai), gated by URL inside the script itself — ordinary
+      // web content loaded in this same tab later gets nothing.
+      preload: path.join(__dirname, "preload.js")
     }
   });
   tab.view = view;
@@ -180,6 +185,18 @@ function createTab(url, isPrivate = false) {
   return id;
 }
 
+// Settings/AI used to be their own BrowserWindow; now they're just a tab,
+// so opening them again should switch to the existing one instead of
+// piling up duplicates.
+function openOrFocusInternalTab(url) {
+  const existing = tabs.find((t) => t.url === url);
+  if (existing) {
+    switchTab(existing.id);
+    return;
+  }
+  createTab(url);
+}
+
 function closeTab(id) {
   const idx = tabs.findIndex((t) => t.id === id);
   if (idx === -1) return;
@@ -218,51 +235,10 @@ function createWindow() {
   });
 }
 
-let settingsWindow = null;
-function openSettingsWindow() {
-  if (settingsWindow && !settingsWindow.isDestroyed()) {
-    settingsWindow.focus();
-    return;
-  }
-  settingsWindow = new BrowserWindow({
-    width: 480,
-    height: 640,
-    parent: mainWindow,
-    backgroundColor: "#1e1f22",
-    title: "Настройки ANsearch",
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-  settingsWindow.setMenuBarVisibility(false);
-  settingsWindow.loadFile(path.join(__dirname, "ui", "settings.html"));
-  settingsWindow.on("closed", () => (settingsWindow = null));
-}
-
-let aiWindow = null;
-function openAiWindow() {
-  if (aiWindow && !aiWindow.isDestroyed()) {
-    aiWindow.focus();
-    return;
-  }
-  aiWindow = new BrowserWindow({
-    width: 420,
-    height: 640,
-    parent: mainWindow,
-    backgroundColor: "#1e1f22",
-    title: "ИИ-помощник",
-    webPreferences: {
-      preload: path.join(__dirname, "preload.js"),
-      contextIsolation: true,
-      nodeIntegration: false
-    }
-  });
-  aiWindow.setMenuBarVisibility(false);
-  aiWindow.loadFile(path.join(__dirname, "ui", "ai.html"));
-  aiWindow.on("closed", () => (aiWindow = null));
-}
+// Settings and the AI assistant used to be their own BrowserWindow; they're
+// regular tabs now (see openOrFocusInternalTab), opened via the same
+// "window:openSettings"/"window:openAi" IPC messages the toolbar already
+// sends, so nothing elsewhere needed to change.
 
 // ---- VLESS/Xray-core VPN support ----
 const { spawn } = require("child_process");
@@ -597,7 +573,12 @@ ipcMain.on("nav:go", (e, { input }) => {
   let target = input.trim();
   const looksLikeUrl = /^https?:\/\//i.test(target) || /^[\w-]+(\.[\w-]+)+(\/.*)?$/.test(target);
   if (!looksLikeUrl) {
-    target = "https://duckduckgo.com/?q=" + encodeURIComponent(target);
+    // "Домашняя страница / поисковик" in Settings now actually drives this —
+    // it used to be hardcoded to DuckDuckGo regardless of that setting.
+    let engine = (store.get("homepage") || "https://duckduckgo.com/").trim();
+    if (!/^https?:\/\//i.test(engine)) engine = "https://" + engine;
+    if (!engine.endsWith("/")) engine += "/";
+    target = engine + "?q=" + encodeURIComponent(target);
   } else if (!/^https?:\/\//i.test(target)) {
     target = "https://" + target;
   }
@@ -694,8 +675,8 @@ ipcMain.on("extensions:remove", (e, { id }) => {
 ipcMain.on("shell:openExternal", (e, url) => shell.openExternal(url));
 
 // ---- IPC: child windows ----
-ipcMain.on("window:openSettings", () => openSettingsWindow());
-ipcMain.on("window:openAi", () => openAiWindow());
+ipcMain.on("window:openSettings", () => openOrFocusInternalTab(SETTINGS_URL));
+ipcMain.on("window:openAi", () => openOrFocusInternalTab(AI_URL));
 
 // ---- IPC: VPN ----
 ipcMain.handle("vpn:getStatus", () => ({

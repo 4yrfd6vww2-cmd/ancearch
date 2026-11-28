@@ -11,6 +11,9 @@ const store = new Store({
     homepage: "https://duckduckgo.com/",
     accentColor: "",
     customCss: "",
+    visualStyle: "minimal", // "minimal" | "liquidGlass" | "nothingUi"
+    uiLanguage: "ru", // "ru" | "en"
+    fakeIp: "", // cosmetic only, see VPN tab — never used for real networking
     homeBackground: "",
     homeBlur: 24,
     homeShowClock: true,

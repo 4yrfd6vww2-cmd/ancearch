@@ -1,0 +1,89 @@
+/* Visual style presets — orthogonal to the dark/light theme toggle.
+   Selected in Настройки → Внешний вид, applied as a body class by each
+   page's own JS. Default (no class) is the plain minimalist look already
+   defined by index.css/home.css's --bg/--fg/--accent/--glass variables;
+   these two presets just override the same variables plus a couple of
+   extras, so every existing surface (tiles, inputs, buttons, panels)
+   picks them up automatically without needing its own rule here. */
+
+:root {
+  --radius: 14px;
+  --blur: 18px;
+}
+
+/* ---- Liquid Glass: soft, translucent, rounded, light reflections ---- */
+body.style-liquidGlass {
+  --radius: 22px;
+  --blur: 34px;
+  --glass: rgba(255, 255, 255, 0.10);
+  --border: rgba(255, 255, 255, 0.22);
+}
+body.style-liquidGlass:not(.dark) {
+  --glass: rgba(255, 255, 255, 0.55);
+  --border: rgba(255, 255, 255, 0.6);
+  --bg-alt: rgba(255, 255, 255, 0.4);
+}
+body.style-liquidGlass #toolbar,
+body.style-liquidGlass #titlebar,
+body.style-liquidGlass button,
+body.style-liquidGlass input,
+body.style-liquidGlass select,
+body.style-liquidGlass textarea,
+body.style-liquidGlass .tileIcon,
+body.style-liquidGlass .tile,
+body.style-liquidGlass .msg {
+  border-radius: var(--radius);
+}
+body.style-liquidGlass #searchInput,
+body.style-liquidGlass .tileIcon,
+body.style-liquidGlass #editPanelInner,
+body.style-liquidGlass #addShortcutInner,
+body.style-liquidGlass .settingsPanel,
+body.style-liquidGlass .msg {
+  position: relative;
+  overflow: hidden;
+}
+body.style-liquidGlass #searchInput::before,
+body.style-liquidGlass .tileIcon::before,
+body.style-liquidGlass #editPanelInner::before,
+body.style-liquidGlass .settingsPanel::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.25), transparent 55%);
+  pointer-events: none;
+}
+
+/* ---- Nothing UI: stark monochrome, dot grid, sharp corners, red dot ---- */
+body.style-nothingUi {
+  --radius: 2px;
+  --blur: 0px;
+  --accent: #e5231b;
+  --glass: transparent;
+}
+body.style-nothingUi,
+body.style-nothingUi * {
+  font-family: "Courier New", Consolas, monospace !important;
+  letter-spacing: 0.03em;
+}
+body.style-nothingUi #bgLayer { filter: none !important; opacity: 0.5; }
+body.style-nothingUi button,
+body.style-nothingUi input,
+body.style-nothingUi select,
+body.style-nothingUi textarea,
+body.style-nothingUi .tileIcon,
+body.style-nothingUi .msg,
+body.style-nothingUi #editPanelInner,
+body.style-nothingUi #addShortcutInner,
+body.style-nothingUi .settingsPanel {
+  border-radius: 2px !important;
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+  background: var(--bg-alt) !important;
+  border: 1px solid var(--border) !important;
+}
+body.style-nothingUi #brand::before {
+  content: "• ";
+  color: var(--accent);
+}
+body.style-nothingUi .tile:hover .tileIcon { border-color: var(--accent) !important; }
