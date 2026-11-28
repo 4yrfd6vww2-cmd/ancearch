@@ -471,20 +471,23 @@ async function askAi(message, screenshotDataUrl) {
   } else if (provider === "groq") {
     // Groq's free tier needs no card and no phone number (just email/GitHub),
     // and its API is OpenAI-compatible, so this mirrors the openai branch
-    // below with a different host/model.
-    const content = [];
-    content.push({ type: "text", text: message || "Опиши, что видно на скриншоте, и предложи как помочь." });
+    // below with a different host/model. Groq retires model IDs on a
+    // schedule (see console.groq.com/docs/deprecations) — both the old
+    // text model and the old vision model used here were shut down, and
+    // Groq currently has no reliably supported vision model, so screenshots
+    // are described in text instead of sent as an image for this provider.
+    let text = message || "Опиши, что видно на скриншоте, и предложи как помочь.";
     if (screenshotDataUrl) {
-      content.push({ type: "image_url", image_url: { url: screenshotDataUrl } });
+      text += "\n\n(Скриншот приложен, но провайдер Groq пока не поддерживает разбор изображений — опиши текстом, что нужно.)";
     }
     const resp = await httpsPostJson(
       "api.groq.com",
       "/openai/v1/chat/completions",
       { Authorization: `Bearer ${apiKey}` },
       {
-        model: screenshotDataUrl ? "meta-llama/llama-4-scout-17b-16e-instruct" : "llama-3.3-70b-versatile",
+        model: "openai/gpt-oss-120b",
         max_tokens: 1024,
-        messages: [{ role: "user", content }]
+        messages: [{ role: "user", content: text }]
       }
     );
     return resp.choices?.[0]?.message?.content || "(пустой ответ)";
