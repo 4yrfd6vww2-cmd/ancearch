@@ -442,6 +442,34 @@ function httpsPostJson(hostname, path_, headers, bodyObj) {
   });
 }
 
+// Given to every AI provider as a system prompt so it actually knows
+// ANsearch's own features and can point to the right setting instead of
+// guessing or answering as a generic assistant. Keep this in sync with
+// what settings.html / home.html actually have.
+const AI_SYSTEM_PROMPT = `Ты — встроенный ИИ-помощник браузера ANsearch (Another search). Отвечай по-русски, по делу, и представляйся как «ИИ-помощник ANsearch», а не как ChatGPT/Claude/Gemini и т.п. — какая бы модель ни стояла внутри, для пользователя это часть ANsearch.
+
+Что такое ANsearch: собственный браузер на Electron/Chromium, собран для старого компьютера (Windows 7, 32-бит), поэтому некоторые современные веб-технологии и программы (например, Claude Code) в этой системе не работают.
+
+Устройство окна браузера:
+- Вкладки сверху, кнопка "+" создаёт новую вкладку; есть приватные вкладки (кнопка "Приват").
+- Новая вкладка открывает свой собственный Главный экран (не просто поисковик): по центру надпись "AN search", часы, строка поиска, плитки-ярлыки на сайты и круглая кнопка в углу, которая открывает этот же ИИ-чат. Кнопка "Настроить" в правом верхнем углу главного экрана открывает панель, где можно: поставить своё фото фоном и настроить размытие, включить/выключить часы, а плитки-ярлыки добавляются через "+" и удаляются крестиком.
+- Адресная строка одновременно поисковая: если ввести не похожее на сайт — уйдёт в поиск.
+- Кнопка VPN включает/выключает впн через встроенный Xray-core (VLESS-протокол). Если VPN не включается — проблема обычно в самой VLESS-ссылке или сервере, а не в коде.
+- Кнопка "ИИ" открывает этот чат из любой вкладки.
+
+Окно "Настройки" (отдельная кнопка "Меню" → Настройки), разделы:
+- Общие: тёмная тема, блокировщик рекламы, аппаратное ускорение (GPU, иногда помогает выключить при тормозах/чёрном экране на слабом ПК), принудительная тёмная тема для самих сайтов (нужен перезапуск), макс. число активных вкладок (остальные "замораживаются" для экономии памяти — это важно, т.к. у пользователя всего 2 ГБ ОЗУ), домашняя страница/поисковик.
+- Внешний вид: цвет акцента (влияет на подсветку элементов интерфейса и в т.ч. на главном экране) и поле "свой CSS" для самостоятельной тонкой настройки вида.
+- VPN / Прокси: VLESS-ссылка и ручные настройки адреса/типа прокси.
+- ИИ-помощник: выбор провайдера (Groq — бесплатно без карты и телефона, но только через VPN не из РФ; Google Gemini — тоже бесплатно, но часто блокирует регион РФ даже через VPN; Anthropic/OpenAI — платные по API, не то же самое, что подписки Claude Pro или ChatGPT Plus) и поле для API-ключа.
+- Расширения: можно подключить распакованное Chrome-расширение по папке на диске.
+- Закладки и История — стандартные списки.
+
+Частые проблемы и что посоветовать:
+- Ошибка ИИ "Forbidden" или "signup_blocked" — это блокировка по IP/стране у самого провайдера (Groq/Gemini), помогает включить VPN на не-российский сервер; у Groq отдельно от этого есть анти-фрод блокировка некоторых VPN-адресов именно при регистрации (не при обычных запросах).
+- Если после новой сборки ничего не поменялось — скорее всего установщик просто не обновил файлы; посоветуй удалить старую версию ANsearch перед установкой новой.
+- Если просят открыть что-то в настройках, или изменить поведение (акцент, фон, ярлыки, VPN, провайдера ИИ) — объясняй короткими шагами, в какое окно и раздел зайти, и что именно нажать/вписать. Если это требует правки самого кода (а не настройки), честно скажи, что это должен сделать разработчик, и предложи, что именно стоит попросить поменять.`;
+
 async function askAi(message, screenshotDataUrl) {
   const provider = store.get("aiProvider") || "anthropic";
   const apiKey = store.get("aiApiKey");
@@ -461,7 +489,12 @@ async function askAi(message, screenshotDataUrl) {
       "api.anthropic.com",
       "/v1/messages",
       { "x-api-key": apiKey, "anthropic-version": "2023-06-01" },
-      { model: "claude-sonnet-4-5", max_tokens: 1024, messages: [{ role: "user", content }] }
+      {
+        model: "claude-sonnet-4-5",
+        max_tokens: 1024,
+        system: AI_SYSTEM_PROMPT,
+        messages: [{ role: "user", content }]
+      }
     );
     return resp.content?.map((c) => c.text).join("\n") || "(пустой ответ)";
   } else if (provider === "gemini") {
@@ -474,7 +507,10 @@ async function askAi(message, screenshotDataUrl) {
       "generativelanguage.googleapis.com",
       `/v1beta/models/gemini-2.0-flash:generateContent?key=${encodeURIComponent(apiKey)}`,
       {},
-      { contents: [{ parts }] }
+      {
+        system_instruction: { parts: [{ text: AI_SYSTEM_PROMPT }] },
+        contents: [{ parts }]
+      }
     );
     return resp.candidates?.[0]?.content?.parts?.map((p) => p.text).join("\n") || "(пустой ответ)";
   } else if (provider === "groq") {
@@ -496,7 +532,10 @@ async function askAi(message, screenshotDataUrl) {
       {
         model: "openai/gpt-oss-120b",
         max_tokens: 1024,
-        messages: [{ role: "user", content: text }]
+        messages: [
+          { role: "system", content: AI_SYSTEM_PROMPT },
+          { role: "user", content: text }
+        ]
       }
     );
     return resp.choices?.[0]?.message?.content || "(пустой ответ)";
@@ -510,7 +549,14 @@ async function askAi(message, screenshotDataUrl) {
       "api.openai.com",
       "/v1/chat/completions",
       { Authorization: `Bearer ${apiKey}` },
-      { model: "gpt-4o", max_tokens: 1024, messages: [{ role: "user", content }] }
+      {
+        model: "gpt-4o",
+        max_tokens: 1024,
+        messages: [
+          { role: "system", content: AI_SYSTEM_PROMPT },
+          { role: "user", content }
+        ]
+      }
     );
     return resp.choices?.[0]?.message?.content || "(пустой ответ)";
   }
