@@ -368,6 +368,115 @@ async function applyVpnState() {
   }
 }
 
+// ---- Free public VLESS auto-connect ----
+// Lets the "fake IP" button actually reroute traffic through a random server
+// pulled from an open, community-maintained list of free VLESS configs,
+// instead of only displaying a made-up value. Free public servers are
+// unverified third parties — slower and less trustworthy than a paid VPN —
+// so several candidates are tried in a row until one actually works.
+const FREE_VLESS_LIST_URLS = [
+  "https://raw.githubusercontent.com/barry-far/V2ray-config/main/Splitted-By-Protocol/vless.txt",
+  "https://raw.githubusercontent.com/Epodonios/v2ray-configs/main/Splitted-By-Protocol/vless.txt",
+  "https://raw.githubusercontent.com/Delta-Kronecker/V2ray-Config/refs/heads/main/config/protocols/vless.txt"
+];
+
+function fetchText(url, redirectsLeft = 4) {
+  return new Promise((resolve, reject) => {
+    const req = https.get(url, { headers: { "User-Agent": "ANsearch" }, timeout: 8000 }, (res) => {
+      if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
+        res.resume();
+        return resolve(fetchText(new URL(res.headers.location, url).toString(), redirectsLeft - 1));
+      }
+      if (res.statusCode !== 200) {
+        res.resume();
+        return reject(new Error("HTTP " + res.statusCode));
+      }
+      let data = "";
+      res.on("data", (c) => (data += c));
+      res.on("end", () => resolve(data));
+    });
+    req.on("timeout", () => req.destroy(new Error("timeout")));
+    req.on("error", reject);
+  });
+}
+
+async function fetchFreeVlessUris() {
+  let lastErr;
+  for (const url of FREE_VLESS_LIST_URLS) {
+    try {
+      const text = await fetchText(url);
+      const uris = text
+        .split("\n")
+        .map((l) => l.trim())
+        .filter((l) => l.startsWith("vless://"));
+      if (uris.length) return uris;
+    } catch (e) {
+      lastErr = e;
+    }
+  }
+  throw lastErr || new Error("список пуст");
+}
+
+function shuffleArray(arr) {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+function testProxyConnectivity(timeoutMs) {
+  return new Promise((resolve, reject) => {
+    const agent = new SocksProxyAgent(`socks5h://127.0.0.1:${XRAY_SOCKS_PORT}`);
+    const req = https.get("https://api.ipify.org/?format=json", { agent, timeout: timeoutMs }, (res) => {
+      let data = "";
+      res.on("data", (c) => (data += c));
+      res.on("end", () => {
+        try {
+          const parsed = JSON.parse(data);
+          if (parsed.ip) resolve(parsed.ip);
+          else reject(new Error("пустой ответ"));
+        } catch (e) {
+          reject(new Error("неверный ответ сервиса проверки IP"));
+        }
+      });
+    });
+    req.on("timeout", () => req.destroy(new Error("сервер не отвечает")));
+    req.on("error", reject);
+  });
+}
+
+async function connectToFreeVlessServer() {
+  let candidates;
+  try {
+    candidates = shuffleArray(await fetchFreeVlessUris());
+  } catch (e) {
+    throw new Error("Не удалось скачать список бесплатных серверов: " + e.message);
+  }
+  if (!candidates.length) throw new Error("Список бесплатных серверов оказался пустым.");
+
+  const maxAttempts = Math.min(candidates.length, 8);
+  let lastErr = "сервер не ответил";
+  for (let i = 0; i < maxAttempts; i++) {
+    const uri = candidates[i];
+    try {
+      await startXray(uri);
+      const ip = await testProxyConnectivity(6000);
+      store.set("vlessUri", uri);
+      store.set("vpnEnabled", true);
+      session.fromPartition("persist:ansearch").setProxy({ proxyRules: `socks5://127.0.0.1:${XRAY_SOCKS_PORT}` });
+      return { ip };
+    } catch (e) {
+      lastErr = e.message;
+      stopXray();
+    }
+  }
+  throw new Error(
+    `Не удалось подключиться ни к одному из ${maxAttempts} бесплатных серверов (последняя ошибка: ${lastErr}). Список часто обновляется — попробуй ещё раз чуть позже.`
+  );
+}
+
 function captureActiveTabScreenshot() {
   return new Promise((resolve) => {
     const active = tabs.find((t) => t.id === activeTabId);
@@ -436,7 +545,7 @@ const AI_SYSTEM_PROMPT = `Ты — встроенный ИИ-помощник б
 Окно "Настройки" (отдельная кнопка "Меню" → Настройки), разделы:
 - Общие: тёмная тема, блокировщик рекламы, аппаратное ускорение (GPU, иногда помогает выключить при тормозах/чёрном экране на слабом ПК), принудительная тёмная тема для самих сайтов (нужен перезапуск), макс. число активных вкладок (остальные "замораживаются" для экономии памяти — это важно, т.к. у пользователя всего 2 ГБ ОЗУ), домашняя страница/поисковик.
 - Внешний вид: цвет акцента (влияет на подсветку элементов интерфейса и в т.ч. на главном экране) и поле "свой CSS" для самостоятельной тонкой настройки вида.
-- VPN / Прокси: VLESS-ссылка и ручные настройки адреса/типа прокси.
+- VPN / Прокси: VLESS-ссылка и ручные настройки адреса/типа прокси, а также кнопка "Подключиться к бесплатному серверу" — она сама скачивает открытый список бесплатных публичных VLESS-серверов, перебирает их и подключается к первому рабочему (реально меняет внешний IP, показывает его после подключения). Такие бесплатные сервера неофициальные и иногда недоступны/медленные — тогда стоит предложить нажать кнопку ещё раз (список часто обновляется) или вставить свою VLESS-ссылку вручную.
 - ИИ-помощник: выбор провайдера (Groq — бесплатно без карты и телефона, но только через VPN не из РФ; Google Gemini — тоже бесплатно, но часто блокирует регион РФ даже через VPN; Anthropic/OpenAI — платные по API, не то же самое, что подписки Claude Pro или ChatGPT Plus) и поле для API-ключа.
 - Расширения: можно подключить распакованное Chrome-расширение по папке на диске.
 - Закладки и История — стандартные списки.
@@ -698,6 +807,15 @@ ipcMain.handle("vpn:toggle", async () => {
   } catch (e) {
     store.set("vpnEnabled", false);
     await applyVpnState().catch(() => {});
+    return { ok: false, error: e.message };
+  }
+});
+ipcMain.handle("vpn:useFreeServer", async () => {
+  try {
+    const result = await connectToFreeVlessServer();
+    if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings:updated");
+    return { ok: true, ip: result.ip };
+  } catch (e) {
     return { ok: false, error: e.message };
   }
 });

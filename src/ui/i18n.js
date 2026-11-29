@@ -94,15 +94,16 @@ const ANSEARCH_I18N = {
   proxyHint: { ru: "Или обычный прокси (если не VLESS):", en: "Or a plain proxy (if not VLESS):" },
   proxyServerLabel: { ru: "Адрес сервера", en: "Server address" },
   proxyTypeLabel: { ru: "Тип", en: "Type" },
-  fakeIpTitle: { ru: "Подмена IP (визуально)", en: "IP spoofing (cosmetic)" },
+  fakeIpTitle: { ru: "Бесплатный VPN (автоподбор сервера)", en: "Free VPN (auto server pick)" },
   fakeIpWarning: {
-    ru: "Это НЕ работает как VPN — реальный трафик не идёт через другой IP, меняется только то, что показано здесь, для вида.",
-    en: "This does NOT work like a VPN — real traffic isn't rerouted; it only changes what's displayed here, for show."
+    ru: "Реально меняет IP — подключает через случайный публичный бесплатный VLESS-сервер из открытого списка. Такие серверы неофициальные: могут быть медленными/нестабильными, доверять им на 100% не стоит.",
+    en: "Actually changes your IP — connects through a random public free VLESS server from an open list. These are unofficial third-party servers: can be slow/unstable, don't fully trust them."
   },
-  fakeIpCurrentLabel: { ru: "Текущий показываемый IP:", en: "Currently shown IP:" },
-  fakeIpNone: { ru: "не задан", en: "not set" },
-  fakeIpGenerate: { ru: "Создать виртуальный IP", en: "Create virtual IP" },
-  fakeIpClear: { ru: "Убрать", en: "Clear" },
+  fakeIpCurrentLabel: { ru: "Текущий внешний IP:", en: "Current external IP:" },
+  fakeIpNone: { ru: "не подключено", en: "not connected" },
+  fakeIpGenerate: { ru: "Подключиться к бесплатному серверу", en: "Connect to a free server" },
+  fakeIpClear: { ru: "Отключить", en: "Disconnect" },
+  fakeIpConnecting: { ru: "Подключение…", en: "Connecting…" },
 
   // extensions / bookmarks / history
   addExtensionBtn: { ru: "Добавить расширение (папка)", en: "Add extension (folder)" },

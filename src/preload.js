@@ -56,6 +56,7 @@ if (isTrustedPage) {
     // vpn
     getVpnStatus: () => ipcRenderer.invoke("vpn:getStatus"),
     toggleVpn: () => ipcRenderer.invoke("vpn:toggle"),
+    useFreeVpnServer: () => ipcRenderer.invoke("vpn:useFreeServer"),
 
     // home dashboard background photo
     chooseBackground: () => ipcRenderer.invoke("home:chooseBackground"),

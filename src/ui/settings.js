@@ -31,30 +31,38 @@ function applyVisualStyle(style) {
   if (style === "liquidGlass" || style === "nothingUi") document.body.classList.add("style-" + style);
 }
 
-// ---- cosmetic "fake IP" generator — explicitly NOT a real VPN/proxy ----
-const FAKE_IP_POOL = [
-  { country: "Нидерланды / Netherlands", flag: "🇳🇱", octet: 145 },
-  { country: "Германия / Germany", flag: "🇩🇪", octet: 85 },
-  { country: "США / USA", flag: "🇺🇸", octet: 104 },
-  { country: "Франция / France", flag: "🇫🇷", octet: 51 },
-  { country: "Финляндия / Finland", flag: "🇫🇮", octet: 91 },
-  { country: "Япония / Japan", flag: "🇯🇵", octet: 133 }
-];
-function randInt(min, max) {
-  return Math.floor(Math.random() * (max - min + 1)) + min;
+// ---- free public VLESS auto-connect — actually reroutes traffic, not cosmetic ----
+// Holds the real detected IP (not a translated label) so switching language
+// can tell the two apart and re-render correctly either way.
+let connectedFakeIp = null;
+function renderFakeIpValue() {
+  document.getElementById("fakeIpValue").textContent = connectedFakeIp || t("fakeIpNone");
 }
-function generateFakeIp() {
-  const c = FAKE_IP_POOL[randInt(0, FAKE_IP_POOL.length - 1)];
-  return `${c.octet}.${randInt(0, 255)}.${randInt(0, 255)}.${randInt(1, 254)} ${c.flag} ${c.country}`;
-}
-document.getElementById("generateFakeIpBtn").onclick = () => {
-  const value = generateFakeIp();
-  window.ansearch.setSetting("fakeIp", value);
-  document.getElementById("fakeIpValue").textContent = value;
+document.getElementById("generateFakeIpBtn").onclick = async (e) => {
+  const btn = e.target;
+  const prevLabel = btn.textContent;
+  btn.disabled = true;
+  btn.textContent = t("fakeIpConnecting");
+  document.getElementById("fakeIpValue").textContent = t("fakeIpConnecting");
+  try {
+    const res = await window.ansearch.useFreeVpnServer();
+    if (res.ok) {
+      connectedFakeIp = res.ip;
+    } else {
+      connectedFakeIp = null;
+      alert(res.error);
+    }
+  } finally {
+    renderFakeIpValue();
+    btn.disabled = false;
+    btn.textContent = prevLabel;
+  }
 };
-document.getElementById("clearFakeIpBtn").onclick = () => {
-  window.ansearch.setSetting("fakeIp", "");
-  document.getElementById("fakeIpValue").textContent = t("fakeIpNone");
+document.getElementById("clearFakeIpBtn").onclick = async () => {
+  const status = await window.ansearch.getVpnStatus();
+  if (status.enabled) await window.ansearch.toggleVpn();
+  connectedFakeIp = null;
+  renderFakeIpValue();
 };
 
 // ---- language ----
@@ -62,8 +70,7 @@ document.getElementById("languageSelect").onchange = (e) => {
   window.ansearch.setSetting("uiLanguage", e.target.value);
   currentLang = e.target.value;
   applyI18n(currentLang);
-  document.getElementById("fakeIpValue").textContent =
-    document.getElementById("fakeIpValue").textContent === "" ? t("fakeIpNone") : document.getElementById("fakeIpValue").textContent;
+  renderFakeIpValue();
 };
 
 async function load() {
@@ -87,7 +94,7 @@ async function load() {
   document.getElementById("vlessUri").value = s.vlessUri || "";
   document.getElementById("aiProvider").value = s.aiProvider || "groq";
   document.getElementById("aiApiKey").value = s.aiApiKey || "";
-  document.getElementById("fakeIpValue").textContent = s.fakeIp || t("fakeIpNone");
+  renderFakeIpValue();
 
   document.querySelectorAll(".styleOption").forEach((b) => {
     b.classList.toggle("active", (s.visualStyle || "minimal") === b.dataset.style);
