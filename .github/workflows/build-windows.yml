@@ -57,6 +57,17 @@ jobs:
             dist/*.exe
             dist/*.zip
 
+      - name: Make fixed-name copies (so the site's direct download links never break)
+        shell: bash
+        run: |
+          # Every build's exe/zip has the version number in its name, so a
+          # direct "latest/download/<file>" link would break on the next
+          # build. These fixed-name copies are reuploaded to every release,
+          # so links to them on the download site always resolve to the
+          # current build.
+          cp dist/*.exe dist/ANsearch-Setup-latest.exe
+          cp dist/*.zip dist/ANsearch-Portable-latest.zip
+
       - name: Publish release with installer asset
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
