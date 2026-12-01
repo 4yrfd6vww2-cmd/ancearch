@@ -129,6 +129,13 @@ async function load() {
   renderFakeIpValue();
   renderTorStatus();
 
+  document.getElementById("webrtcProtectionToggle").checked = s.webrtcLeakProtection !== false;
+  document.getElementById("referrerPolicyToggle").checked = s.strictReferrerPolicy !== false;
+  document.getElementById("spoofUaToggle").checked = !!s.spoofUserAgent;
+  document.getElementById("clearOnExitToggle").checked = !!s.clearDataOnExit;
+  document.getElementById("rememberLoginsToggle").checked = !!s.rememberLogins;
+  refreshSavedLogins();
+
   document.querySelectorAll(".styleOption").forEach((b) => {
     b.classList.toggle("active", (s.visualStyle || "minimal") === b.dataset.style);
   });
@@ -146,6 +153,12 @@ document.getElementById("forceDarkToggle").onchange = (e) => {
   alert("Изменение вступит в силу после перезапуска ANsearch. / Restart ANsearch for this to take effect.");
 };
 document.getElementById("maxTabsInput").onchange = (e) => window.ansearch.setSetting("maxActiveTabs", parseInt(e.target.value, 10) || 6);
+
+document.getElementById("webrtcProtectionToggle").onchange = (e) => window.ansearch.setSetting("webrtcLeakProtection", e.target.checked);
+document.getElementById("referrerPolicyToggle").onchange = (e) => window.ansearch.setSetting("strictReferrerPolicy", e.target.checked);
+document.getElementById("spoofUaToggle").onchange = (e) => window.ansearch.setSetting("spoofUserAgent", e.target.checked);
+document.getElementById("clearOnExitToggle").onchange = (e) => window.ansearch.setSetting("clearDataOnExit", e.target.checked);
+document.getElementById("rememberLoginsToggle").onchange = (e) => window.ansearch.setSetting("rememberLogins", e.target.checked);
 
 document.getElementById("saveHomepageBtn").onclick = () => {
   let url = document.getElementById("homepageInput").value.trim();
@@ -226,6 +239,22 @@ document.getElementById("addExtensionBtn").onclick = async () => {
   if (res && res.ok) refreshExtensions();
   else if (res && !res.ok) alert("Не удалось загрузить расширение: " + res.error);
 };
+
+async function refreshSavedLogins() {
+  const list = await window.ansearch.listCredentials();
+  const ul = document.getElementById("savedLoginsList");
+  ul.innerHTML = "";
+  list.forEach((l) => {
+    const li = document.createElement("li");
+    li.innerHTML = `<span>${escapeHtml(l.origin)} — ${escapeHtml(l.username)}</span><span class="rm">×</span>`;
+    li.querySelector(".rm").onclick = (e) => {
+      e.stopPropagation();
+      window.ansearch.deleteCredential(l.origin, l.username);
+      refreshSavedLogins();
+    };
+    ul.appendChild(li);
+  });
+}
 
 load();
 window.ansearch.onSettingsUpdated(load);

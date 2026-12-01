@@ -132,6 +132,32 @@ const ANSEARCH_I18N = {
   torToggleOn: { ru: "Включить Tor", en: "Turn on Tor" },
   torToggleOff: { ru: "Выключить Tor", en: "Turn off Tor" },
 
+  privacyExtrasTitle: { ru: "Дополнительно", en: "Additional" },
+  webrtcProtectionToggle: { ru: "Блокировать утечку IP через WebRTC", en: "Block IP leaks via WebRTC" },
+  referrerPolicyToggle: {
+    ru: "Строгая политика Referrer (не показывать сайтам, с какой страницы ты пришёл)",
+    en: "Strict Referrer policy (don't tell sites which page you came from)"
+  },
+  spoofUaToggle: { ru: "Скрывать реальный User-Agent браузера", en: "Hide the browser's real User-Agent" },
+  clearOnExitToggle: {
+    ru: "Очищать cookies, кэш и историю при закрытии браузера",
+    en: "Clear cookies, cache and history when the browser closes"
+  },
+  privacyExtrasHint: {
+    ru: "Каждый пункт можно включать и выключать отдельно — если что-то из этого мешает конкретному сайту, просто выключи его.",
+    en: "Each one can be switched on/off independently — if any of this breaks a specific site, just turn it off."
+  },
+
+  rememberLoginsTitle: { ru: "Запоминание данных для входа", en: "Remembering login info" },
+  rememberLoginsToggle: {
+    ru: "Запоминать логин и пароль при входе на сайты",
+    en: "Remember username and password when logging in to sites"
+  },
+  rememberLoginsHint: {
+    ru: "Если на одном сайте сохранено несколько аккаунтов, при входе появится выбор — какой использовать. Пароли хранятся в зашифрованном виде.",
+    en: "If several accounts are saved for one site, a picker shows up when logging in. Passwords are stored encrypted."
+  },
+
   // extensions / bookmarks / history
   addExtensionBtn: { ru: "Добавить расширение (папка)", en: "Add extension (folder)" },
   bookmarksLabel: { ru: "Закладки", en: "Bookmarks" },

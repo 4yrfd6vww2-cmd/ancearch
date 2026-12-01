@@ -145,6 +145,18 @@
             <button id="toggleTorBtn" data-i18n="torToggleOn">Включить Tor</button>
           </div>
         </div>
+
+        <h3 style="margin-top:22px" data-i18n="privacyExtrasTitle">Дополнительно</h3>
+        <label class="rowCheck"><input type="checkbox" id="webrtcProtectionToggle" /> <span data-i18n="webrtcProtectionToggle">Блокировать утечку IP через WebRTC</span></label>
+        <label class="rowCheck"><input type="checkbox" id="referrerPolicyToggle" /> <span data-i18n="referrerPolicyToggle">Строгая политика Referrer (не показывать сайтам, с какой страницы ты пришёл)</span></label>
+        <label class="rowCheck"><input type="checkbox" id="spoofUaToggle" /> <span data-i18n="spoofUaToggle">Скрывать реальный User-Agent браузера</span></label>
+        <label class="rowCheck"><input type="checkbox" id="clearOnExitToggle" /> <span data-i18n="clearOnExitToggle">Очищать cookies, кэш и историю при закрытии браузера</span></label>
+        <p class="hint" data-i18n="privacyExtrasHint">Каждый пункт можно включать и выключать отдельно — если что-то из этого мешает конкретному сайту, просто выключи его.</p>
+
+        <h3 style="margin-top:22px" data-i18n="rememberLoginsTitle">Запоминание данных для входа</h3>
+        <label class="rowCheck"><input type="checkbox" id="rememberLoginsToggle" /> <span data-i18n="rememberLoginsToggle">Запоминать логин и пароль при входе на сайты</span></label>
+        <p class="hint" data-i18n="rememberLoginsHint">Если на одном сайте сохранено несколько аккаунтов, при входе появится выбор — какой использовать. Пароли хранятся в зашифрованном виде.</p>
+        <ul id="savedLoginsList" class="list"></ul>
       </section>
 
       <section class="settingsPanel hidden" data-panel="extensions">

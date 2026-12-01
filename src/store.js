@@ -28,9 +28,21 @@ const store = new Store({
     proxy: { server: "", type: "socks5" },
     vlessUri: "",
     vpnEnabled: false,
+    torEnabled: false,
     aiProvider: "groq",
     aiApiKey: "",
-    aiHistory: []
+    aiHistory: [],
+    // Privacy & anonymity tab — each one togglable, since a hard-locked
+    // default could break sites some people actually need (video calls over
+    // WebRTC, sites that check the referrer, odd UA-sniffing sites).
+    webrtcLeakProtection: true,
+    strictReferrerPolicy: true,
+    spoofUserAgent: false,
+    clearDataOnExit: false,
+    // "Remember login info" — off by default since it stores credentials,
+    // even encrypted. savedLogins: [{ origin, username, passwordEnc (base64), updatedAt }]
+    rememberLogins: false,
+    savedLogins: []
   }
 });
 

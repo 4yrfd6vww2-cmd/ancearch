@@ -1,4 +1,4 @@
-const { app, BrowserWindow, BrowserView, ipcMain, session, dialog, shell } = require("electron");
+const { app, BrowserWindow, BrowserView, ipcMain, session, dialog, shell, safeStorage } = require("electron");
 const path = require("path");
 const { pathToFileURL } = require("url");
 const https = require("https");
@@ -58,6 +58,95 @@ function attachAdblock(ses) {
     const blocked = adblockDomains.some((d) => url.includes(d));
     callback({ cancel: blocked });
   });
+}
+
+// ---- Privacy hardening (toggles in "Приватность и анонимность") ----
+const privacyHardenedSessions = new Set();
+let baseUserAgent = null; // the real default UA, captured once before any override
+
+function spoofedUserAgentString() {
+  // A generic, very common desktop Chrome UA — doesn't reveal this is an
+  // Electron app or its specific Chromium build, just blends in.
+  return "Mozilla/5.0 (Windows NT 6.1; Win32) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36";
+}
+
+function applyPrivacyHardening(ses) {
+  if (baseUserAgent === null) baseUserAgent = ses.getUserAgent();
+  ses.setUserAgent(store.get("spoofUserAgent") ? spoofedUserAgentString() : baseUserAgent);
+
+  // WebRTC can leak the real local/public IP via STUN requests even while
+  // all regular traffic is going through Tor or a VPN, unless it's told to
+  // never use non-proxied UDP.
+  ses.setWebRTCIPHandlingPolicy(store.get("webrtcLeakProtection") ? "disable_non_proxied_udp" : "default");
+
+  if (privacyHardenedSessions.has(ses)) return;
+  privacyHardenedSessions.add(ses);
+  ses.webRequest.onBeforeSendHeaders((details, callback) => {
+    if (store.get("strictReferrerPolicy") && details.requestHeaders["Referer"]) {
+      try {
+        const refererOrigin = new URL(details.requestHeaders["Referer"]).origin;
+        const targetOrigin = new URL(details.url).origin;
+        if (refererOrigin !== targetOrigin) {
+          // Cross-site request: only the origin is sent, not the exact page
+          // path/query — same idea as browsers' "strict-origin" policy.
+          details.requestHeaders["Referer"] = refererOrigin + "/";
+        }
+      } catch (e) {
+        /* malformed URL — leave the header alone */
+      }
+    }
+    callback({ requestHeaders: details.requestHeaders });
+  });
+}
+
+function reapplyPrivacyHardeningEverywhere() {
+  const seen = new Set();
+  tabs.forEach((t) => {
+    if (t.view) {
+      const ses = t.view.webContents.session;
+      if (!seen.has(ses)) {
+        seen.add(ses);
+        applyPrivacyHardening(ses);
+      }
+    }
+  });
+  applyPrivacyHardening(session.fromPartition("persist:ansearch"));
+}
+
+// ---- Saved logins ("remember login info", multiple accounts per site) ----
+// Passwords are encrypted at rest with Electron's safeStorage, which uses
+// Windows' own DPAPI — so the encrypted blob is only readable on this same
+// Windows user account, same as how Chrome/Edge themselves store passwords.
+function encryptPassword(plain) {
+  if (!safeStorage.isEncryptionAvailable()) {
+    throw new Error("Шифрование паролей недоступно в этой системе.");
+  }
+  return safeStorage.encryptString(plain).toString("base64");
+}
+function decryptPassword(enc) {
+  try {
+    return safeStorage.decryptString(Buffer.from(enc, "base64"));
+  } catch (e) {
+    return null;
+  }
+}
+
+function saveLoginCredential(origin, username, password) {
+  if (!origin || !username || !password) return;
+  const list = store.get("savedLogins") || [];
+  const passwordEnc = encryptPassword(password);
+  const idx = list.findIndex((l) => l.origin === origin && l.username === username);
+  const record = { origin, username, passwordEnc, updatedAt: Date.now() };
+  if (idx >= 0) list[idx] = record;
+  else list.push(record);
+  store.set("savedLogins", list);
+}
+
+function getLoginsForOrigin(origin) {
+  return (store.get("savedLogins") || [])
+    .filter((l) => l.origin === origin)
+    .map((l) => ({ username: l.username, password: decryptPassword(l.passwordEnc) }))
+    .filter((l) => l.password !== null);
 }
 
 // ---- Download manager: speed / percent / time-left for the toolbar panel ----
@@ -162,6 +251,7 @@ function createViewForTab(tab) {
   const ses = session.fromPartition(partition, { cache: !tab.isPrivate });
   attachAdblock(ses);
   wireDownloadsForSession(ses);
+  applyPrivacyHardening(ses);
   const view = new BrowserView({
     webPreferences: {
       session: ses,
@@ -962,7 +1052,26 @@ app.on("window-all-closed", () => {
   if (process.platform !== "darwin") app.quit();
 });
 
-app.on("before-quit", () => stopXray());
+let readyToQuit = false;
+app.on("before-quit", (e) => {
+  stopXray();
+  stopTor();
+  if (readyToQuit || !store.get("clearDataOnExit")) return;
+  // clearStorageData()/clearCache() are async, so the quit has to be held
+  // up (preventDefault) and retried once they're done — otherwise Electron
+  // tears the session down mid-clear and nothing actually gets wiped.
+  e.preventDefault();
+  store.set("history", []);
+  const ses = session.fromPartition("persist:ansearch");
+  Promise.resolve()
+    .then(() => ses.clearStorageData())
+    .then(() => ses.clearCache())
+    .catch(() => {})
+    .then(() => {
+      readyToQuit = true;
+      app.quit();
+    });
+});
 
 // ---- IPC: window controls ----
 ipcMain.on("window:minimize", () => mainWindow.minimize());
@@ -1020,7 +1129,30 @@ ipcMain.on("settings:set", (e, { key, value }) => {
     });
   }
   if (key === "maxActiveTabs") enforceTabLimit();
+  if (["webrtcLeakProtection", "spoofUserAgent", "strictReferrerPolicy"].includes(key)) {
+    reapplyPrivacyHardeningEverywhere();
+  }
   if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings:updated");
+});
+
+// ---- IPC: saved logins ----
+ipcMain.handle("credentials:getForOrigin", (e, origin) => getLoginsForOrigin(origin));
+ipcMain.handle("credentials:save", (e, { origin, username, password }) => {
+  if (!store.get("rememberLogins")) return { ok: false };
+  try {
+    saveLoginCredential(origin, username, password);
+    return { ok: true };
+  } catch (err) {
+    return { ok: false, error: err.message };
+  }
+});
+ipcMain.handle("credentials:list", () =>
+  (store.get("savedLogins") || []).map((l) => ({ origin: l.origin, username: l.username, updatedAt: l.updatedAt }))
+);
+ipcMain.handle("credentials:delete", (e, { origin, username }) => {
+  const list = (store.get("savedLogins") || []).filter((l) => !(l.origin === origin && l.username === username));
+  store.set("savedLogins", list);
+  return { ok: true };
 });
 
 // ---- IPC: home dashboard ----
