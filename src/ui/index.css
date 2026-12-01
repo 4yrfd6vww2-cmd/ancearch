@@ -126,3 +126,59 @@ body.dark {
 
 #vpnBtn.active { background: var(--accent); color: var(--bg); }
 #vpnBtn.active:hover { background: var(--accent); color: var(--bg); opacity: 0.9; }
+
+.hidden { display: none !important; }
+
+#downloadsBtn { position: relative; }
+.badge {
+  position: absolute; top: 2px; right: 2px;
+  min-width: 15px; height: 15px; padding: 0 3px;
+  border-radius: 8px; background: var(--accent); color: var(--bg);
+  font-size: 10px; line-height: 15px; text-align: center;
+}
+
+.dropdownPanel {
+  position: fixed;
+  top: 88px;
+  right: 10px;
+  width: 320px;
+  max-height: 60vh;
+  overflow-y: auto;
+  background: var(--bg);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.18);
+  z-index: 50;
+  -webkit-backdrop-filter: blur(var(--blur, 0px));
+  backdrop-filter: blur(var(--blur, 0px));
+}
+.dropdownHeader {
+  display: flex; align-items: center; justify-content: space-between;
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--border);
+  font-size: 13px; font-weight: 600;
+}
+.dropdownHeader button {
+  border: none; background: transparent; color: var(--fg-muted);
+  cursor: pointer; font-size: 11px;
+}
+.dropdownHeader button:hover { color: var(--fg); }
+
+.downloadEmpty { padding: 16px 12px; font-size: 12px; color: var(--fg-muted); }
+.downloadRow {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--border);
+  cursor: pointer;
+}
+.downloadRow:last-child { border-bottom: none; }
+.downloadRow:hover { background: var(--bg-alt); }
+.downloadName {
+  font-size: 12px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  margin-bottom: 4px;
+}
+.downloadBarTrack {
+  height: 4px; border-radius: 2px; background: var(--bg-alt);
+  overflow: hidden; margin-bottom: 4px;
+}
+.downloadBarFill { height: 100%; background: var(--accent); transition: width 0.2s ease; }
+.downloadStatus { font-size: 11px; color: var(--fg-muted); }

@@ -11,6 +11,21 @@ if (store.get("gpuEnabled") === false) {
   app.disableHardwareAcceleration();
 }
 
+// --- Performance flags (must be set before app is ready) ---
+// Lets several tabs/origins share one renderer process instead of always
+// spawning a new one — the single biggest memory lever on weak hardware.
+app.commandLine.appendSwitch("renderer-process-limit", "4");
+// Turns off Chromium subsystems this browser has no use for: predictive
+// preconnects to links on the page, the built-in Translate ML feature, and
+// casting-to-TV support — each one is background CPU/RAM for nothing here.
+app.commandLine.appendSwitch("disable-features", "NetworkPrediction,Translate,MediaRouter,OptimizationHints");
+// Caps the on-disk HTTP cache so it can't grow without bound — important
+// on old machines that often still have a spinning HDD, not an SSD.
+app.commandLine.appendSwitch("disk-cache-size", String(50 * 1024 * 1024));
+// No telemetry/update pings of our own — updates ship via GitHub Releases —
+// so Chromium's background networking has nothing useful to do here.
+app.commandLine.appendSwitch("disable-background-networking");
+
 // Forces actual website content dark, not just the browser's own UI.
 // Must be set before app is ready, so toggling it needs a restart.
 if (store.get("forceDarkWebsites")) {
@@ -42,6 +57,58 @@ function attachAdblock(ses) {
     const url = details.url;
     const blocked = adblockDomains.some((d) => url.includes(d));
     callback({ cancel: blocked });
+  });
+}
+
+// ---- Download manager: speed / percent / time-left for the toolbar panel ----
+const downloads = []; // newest first: { id, filename, url, savePath, totalBytes, receivedBytes, state, speedBps }
+let nextDownloadId = 1;
+const downloadsWiredSessions = new Set();
+
+function sendDownloadsUpdate() {
+  if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("downloads:updated", downloads);
+}
+
+function wireDownloadsForSession(ses) {
+  if (downloadsWiredSessions.has(ses)) return;
+  downloadsWiredSessions.add(ses);
+  ses.on("will-download", (event, item) => {
+    const record = {
+      id: nextDownloadId++,
+      filename: item.getFilename(),
+      url: item.getURL(),
+      savePath: "",
+      totalBytes: item.getTotalBytes(),
+      receivedBytes: 0,
+      state: "progressing",
+      speedBps: 0
+    };
+    downloads.unshift(record);
+    if (downloads.length > 30) downloads.length = 30;
+    sendDownloadsUpdate();
+
+    let lastBytes = 0;
+    let lastTime = Date.now();
+    item.on("updated", (e2, state) => {
+      record.state = state; // "progressing" | "interrupted"
+      record.receivedBytes = item.getReceivedBytes();
+      record.totalBytes = item.getTotalBytes();
+      const now = Date.now();
+      const dt = (now - lastTime) / 1000;
+      if (dt >= 0.4) {
+        record.speedBps = Math.max(0, (record.receivedBytes - lastBytes) / dt);
+        lastBytes = record.receivedBytes;
+        lastTime = now;
+        sendDownloadsUpdate();
+      }
+    });
+    item.once("done", (e2, state) => {
+      record.state = state; // "completed" | "cancelled" | "interrupted"
+      record.receivedBytes = item.getReceivedBytes();
+      record.savePath = item.getSavePath();
+      record.speedBps = 0;
+      sendDownloadsUpdate();
+    });
   });
 }
 
@@ -94,6 +161,7 @@ function createViewForTab(tab) {
   const partition = tab.isPrivate ? `inmemory-${tab.id}` : "persist:ansearch";
   const ses = session.fromPartition(partition, { cache: !tab.isPrivate });
   attachAdblock(ses);
+  wireDownloadsForSession(ses);
   const view = new BrowserView({
     webPreferences: {
       session: ses,
@@ -103,7 +171,8 @@ function createViewForTab(tab) {
       // window.ansearch API for our own trusted local pages (home/
       // settings/ai), gated by URL inside the script itself — ordinary
       // web content loaded in this same tab later gets nothing.
-      preload: path.join(__dirname, "preload.js")
+      preload: path.join(__dirname, "preload.js"),
+      spellcheck: false
     }
   });
   tab.view = view;
@@ -223,7 +292,8 @@ function createWindow() {
     webPreferences: {
       preload: path.join(__dirname, "preload.js"),
       contextIsolation: true,
-      nodeIntegration: false
+      nodeIntegration: false,
+      spellcheck: false
     }
   });
 
@@ -246,41 +316,89 @@ const fs = require("fs");
 const { buildXrayConfig } = require("./vless");
 
 const XRAY_SOCKS_PORT = 11080;
+// Same Windows-7-compatible build the old bundled copy used — see the note
+// on the CI download step this replaces for why it has to be this one and
+// not the plain Xray-windows-32 build.
+const XRAY_DOWNLOAD_URL = "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-win7-32.zip";
 let xrayProcess = null;
-
-function getXrayBinaryPath() {
-  const base = app.isPackaged ? path.join(process.resourcesPath, "xray") : path.join(__dirname, "..", "resources", "xray");
-  return path.join(base, process.platform === "win32" ? "xray.exe" : "xray");
-}
 
 // Node's child_process.spawn on Windows is known to fail with the opaque
 // "spawn UNKNOWN" error when the executable's path contains non-ASCII
 // characters (e.g. a Cyrillic Windows username under C:\Users\<имя>\...).
-// To sidestep that, stage a copy of the binary + its config under a fixed,
+// To sidestep that, stage the binary + its config under a fixed,
 // always-ASCII system folder (ProgramData) and spawn it from there instead.
 function getXraySafeDir() {
   const base = process.env.ProgramData || process.env.TEMP || process.env.TMP || "C:\\";
   return path.join(base, "ANsearchXray");
 }
 
-function stageXrayBinary() {
-  const srcPath = getXrayBinaryPath();
-  if (!fs.existsSync(srcPath)) {
-    throw new Error("Xray-core не найден в сборке (resources/xray).");
-  }
+// Xray-core used to ship inside the installer (resources/xray), which added
+// its full zipped size to every download whether or not someone ever turned
+// the VPN on. It's fetched here instead, once, the first time the VPN
+// feature actually runs, and cached in the same ProgramData folder after
+// that — so the installer itself stays smaller.
+function ensureXrayBinary() {
   const safeDir = getXraySafeDir();
-  try {
-    fs.mkdirSync(safeDir, { recursive: true });
-  } catch (e) {
-    throw new Error("Не удалось создать рабочую папку для Xray-core (" + safeDir + "): " + e.message);
+  const destPath = path.join(safeDir, "xray.exe");
+  if (fs.existsSync(destPath)) {
+    return Promise.resolve({ safeDir, destPath });
   }
-  const destPath = path.join(safeDir, process.platform === "win32" ? "xray.exe" : "xray");
-  try {
-    fs.copyFileSync(srcPath, destPath);
-  } catch (e) {
-    throw new Error("Не удалось скопировать Xray-core в " + safeDir + ": " + e.message);
-  }
-  return { safeDir, destPath };
+  return new Promise((resolve, reject) => {
+    try {
+      fs.mkdirSync(safeDir, { recursive: true });
+    } catch (e) {
+      return reject(new Error("Не удалось создать рабочую папку для Xray-core (" + safeDir + "): " + e.message));
+    }
+    const zipPath = path.join(safeDir, "xray-download.zip");
+    const download = (url, redirectsLeft = 5) => {
+      const file = fs.createWriteStream(zipPath);
+      https
+        .get(url, (res) => {
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
+            res.resume();
+            file.close();
+            return download(res.headers.location, redirectsLeft - 1);
+          }
+          if (res.statusCode !== 200) {
+            file.close();
+            return reject(new Error("Не удалось скачать Xray-core (HTTP " + res.statusCode + ")"));
+          }
+          res.pipe(file);
+          file.on("finish", () => {
+            file.close(() => {
+              // Windows ships Expand-Archive with PowerShell, so this avoids
+              // pulling in a zip-extraction npm dependency just for this.
+              const unzip = spawn("powershell.exe", [
+                "-NoProfile",
+                "-NonInteractive",
+                "-Command",
+                `Expand-Archive -LiteralPath '${zipPath}' -DestinationPath '${safeDir}' -Force`
+              ]);
+              unzip.on("error", (err) => reject(new Error("Не удалось распаковать Xray-core: " + err.message)));
+              unzip.on("exit", (code) => {
+                try {
+                  fs.unlinkSync(zipPath);
+                } catch (e) {
+                  /* ignore */
+                }
+                if (code !== 0) {
+                  return reject(new Error("Распаковка Xray-core завершилась с ошибкой (код " + code + ")"));
+                }
+                if (!fs.existsSync(destPath)) {
+                  return reject(new Error("Xray-core скачан, но xray.exe не найден после распаковки."));
+                }
+                resolve({ safeDir, destPath });
+              });
+            });
+          });
+        })
+        .on("error", (err) => {
+          file.close();
+          reject(new Error("Не удалось скачать Xray-core: " + err.message));
+        });
+    };
+    download(XRAY_DOWNLOAD_URL);
+  });
 }
 
 function stopXray() {
@@ -302,46 +420,44 @@ function startXray(vlessUri) {
     } catch (e) {
       return reject(e);
     }
-    let staged;
-    try {
-      staged = stageXrayBinary();
-    } catch (e) {
-      return reject(e);
-    }
-    const configPath = path.join(staged.safeDir, "xray-config.json");
-    fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
+    ensureXrayBinary()
+      .then((staged) => {
+        const configPath = path.join(staged.safeDir, "xray-config.json");
+        fs.writeFileSync(configPath, JSON.stringify(config, null, 2));
 
-    stopXray();
-    xrayProcess = spawn(staged.destPath, ["-config", configPath], {
-      stdio: ["ignore", "pipe", "pipe"],
-      cwd: staged.safeDir
-    });
-    let settled = false;
-    xrayProcess.on("error", (err) => {
-      if (!settled) {
-        settled = true;
-        xrayProcess = null;
-        reject(new Error("Не удалось запустить Xray-core: " + err.message));
-      }
-    });
-    xrayProcess.stderr.on("data", (d) => {
-      if (!settled && /fatal|error/i.test(String(d))) {
-        settled = true;
-        reject(new Error(String(d).slice(0, 300)));
-      }
-    });
-    xrayProcess.on("exit", (code) => {
-      if (!settled && code !== 0) {
-        settled = true;
-        reject(new Error("Xray-core завершился с ошибкой (код " + code + ")"));
-      }
-    });
-    setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        resolve();
-      }
-    }, 1200);
+        stopXray();
+        xrayProcess = spawn(staged.destPath, ["-config", configPath], {
+          stdio: ["ignore", "pipe", "pipe"],
+          cwd: staged.safeDir
+        });
+        let settled = false;
+        xrayProcess.on("error", (err) => {
+          if (!settled) {
+            settled = true;
+            xrayProcess = null;
+            reject(new Error("Не удалось запустить Xray-core: " + err.message));
+          }
+        });
+        xrayProcess.stderr.on("data", (d) => {
+          if (!settled && /fatal|error/i.test(String(d))) {
+            settled = true;
+            reject(new Error(String(d).slice(0, 300)));
+          }
+        });
+        xrayProcess.on("exit", (code) => {
+          if (!settled && code !== 0) {
+            settled = true;
+            reject(new Error("Xray-core завершился с ошибкой (код " + code + ")"));
+          }
+        });
+        setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            resolve();
+          }
+        }, 1200);
+      })
+      .catch(reject);
   });
 }
 
@@ -818,6 +934,21 @@ ipcMain.handle("vpn:useFreeServer", async () => {
   } catch (e) {
     return { ok: false, error: e.message };
   }
+});
+
+// ---- IPC: downloads ----
+ipcMain.handle("downloads:list", () => downloads);
+ipcMain.on("downloads:openFile", (e, id) => {
+  const d = downloads.find((x) => x.id === id);
+  if (d && d.savePath) shell.openPath(d.savePath);
+});
+ipcMain.on("downloads:openFolder", (e, id) => {
+  const d = downloads.find((x) => x.id === id);
+  if (d && d.savePath) shell.showItemInFolder(d.savePath);
+});
+ipcMain.on("downloads:clear", () => {
+  downloads.length = 0;
+  sendDownloadsUpdate();
 });
 
 // ---- IPC: screenshot ----

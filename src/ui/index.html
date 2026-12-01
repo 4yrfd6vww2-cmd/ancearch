@@ -26,8 +26,17 @@
     <button id="bookmarkBtn" data-i18n="bookmarkBtn" data-i18n-title="bookmarkBtn" title="В закладки">Закладка</button>
     <button id="privateBtn" data-i18n="privateBtn" data-i18n-title="privateBtn" title="Приватная вкладка">Приват</button>
     <button id="vpnBtn" data-i18n="vpnBtn" data-i18n-title="vpnBtn" title="VPN">VPN</button>
+    <button id="downloadsBtn" data-i18n-title="downloadsBtn" title="Загрузки">⬇<span id="downloadsBadge" class="badge hidden">0</span></button>
     <button id="aiBtn" data-i18n="aiBtn" data-i18n-title="aiBtn" title="ИИ-помощник">ИИ</button>
     <button id="menuBtn" data-i18n="menuBtn" data-i18n-title="menuBtn" title="Меню">Меню</button>
+  </div>
+
+  <div id="downloadsPanel" class="dropdownPanel hidden">
+    <div class="dropdownHeader">
+      <span data-i18n="downloadsTitle">Загрузки</span>
+      <button id="clearDownloadsBtn" data-i18n="downloadsClear">Очистить</button>
+    </div>
+    <div id="downloadsList"></div>
   </div>
 
   <script src="i18n.js"></script>

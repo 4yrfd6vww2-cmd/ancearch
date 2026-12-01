@@ -29,15 +29,8 @@
       "assets/**/*",
       "package.json"
     ],
-    "extraResources": [
-      {
-        "from": "resources/xray",
-        "to": "xray",
-        "filter": [
-          "**/*"
-        ]
-      }
-    ],
+    "compression": "maximum",
+    "electronLanguages": ["ru", "en"],
     "win": {
       "target": [
         "nsis",

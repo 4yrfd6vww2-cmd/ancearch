@@ -12,8 +12,18 @@ const ANSEARCH_I18N = {
   bookmarkBtn: { ru: "Закладка", en: "Bookmark" },
   privateBtn: { ru: "Приват", en: "Private" },
   vpnBtn: { ru: "VPN", en: "VPN" },
+  downloadsBtn: { ru: "Загрузки", en: "Downloads" },
   aiBtn: { ru: "ИИ", en: "AI" },
   menuBtn: { ru: "Меню", en: "Menu" },
+
+  // downloads panel
+  downloadsTitle: { ru: "Загрузки", en: "Downloads" },
+  downloadsClear: { ru: "Очистить", en: "Clear" },
+  downloadsEmpty: { ru: "Пока ничего не загружено", en: "Nothing downloaded yet" },
+  downloadsLeft: { ru: "осталось", en: "left" },
+  downloadsDone: { ru: "Готово", en: "Done" },
+  downloadsCancelled: { ru: "Отменено", en: "Cancelled" },
+  downloadsInterrupted: { ru: "Прервано", en: "Interrupted" },
 
   // home dashboard
   brand: { ru: "AN search", en: "AN search" },

@@ -58,6 +58,13 @@ if (isTrustedPage) {
     toggleVpn: () => ipcRenderer.invoke("vpn:toggle"),
     useFreeVpnServer: () => ipcRenderer.invoke("vpn:useFreeServer"),
 
+    // downloads — speed / percent / time-left panel in the toolbar
+    listDownloads: () => ipcRenderer.invoke("downloads:list"),
+    onDownloadsUpdated: (cb) => ipcRenderer.on("downloads:updated", (e, list) => cb(list)),
+    openDownloadFile: (id) => ipcRenderer.send("downloads:openFile", id),
+    openDownloadFolder: (id) => ipcRenderer.send("downloads:openFolder", id),
+    clearDownloads: () => ipcRenderer.send("downloads:clear"),
+
     // home dashboard background photo
     chooseBackground: () => ipcRenderer.invoke("home:chooseBackground"),
     clearBackground: () => ipcRenderer.send("settings:set", { key: "homeBackground", value: "" }),

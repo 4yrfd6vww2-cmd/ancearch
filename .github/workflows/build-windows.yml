@@ -34,18 +34,6 @@ jobs:
           $json.version = "0.1." + "${{ github.run_number }}"
           $json | ConvertTo-Json -Depth 10 | Set-Content package.json
 
-      - name: Download Xray-core (32-bit, Windows 7 build) for the VPN feature
-        shell: pwsh
-        run: |
-          # The plain "Xray-windows-32.zip" is compiled with a modern Go
-          # toolchain (1.21+) that refuses to even start on Windows 7 — Go
-          # dropped Win7 support there. Xray-core publishes a separate
-          # "win7" build compiled with a patched Go SDK specifically to
-          # keep running on Windows 7, which is what we actually need here.
-          Invoke-WebRequest -Uri "https://github.com/XTLS/Xray-core/releases/latest/download/Xray-win7-32.zip" -OutFile xray.zip
-          Expand-Archive -Path xray.zip -DestinationPath resources/xray -Force
-          Remove-Item xray.zip
-
       - name: Build Windows installer (32-bit, for Windows 7 compatibility)
         run: npx electron-builder --win --ia32 --publish never
 
