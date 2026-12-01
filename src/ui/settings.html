@@ -16,6 +16,7 @@
       <button class="navItem" data-tab="performance" data-i18n="tabPerformance">Производительность</button>
       <button class="navItem" data-tab="ai" data-i18n="tabAi">ИИ-помощник</button>
       <button class="navItem" data-tab="vpn" data-i18n="tabVpn">VPN и прокси</button>
+      <button class="navItem" data-tab="privacy" data-i18n="tabPrivacy">Приватность и анонимность</button>
       <button class="navItem" data-tab="extensions" data-i18n="tabExtensions">Расширения</button>
       <button class="navItem" data-tab="bookmarks" data-i18n="tabBookmarksHistory">Закладки и история</button>
     </nav>
@@ -130,6 +131,18 @@
           <div class="rowActions">
             <button id="generateFakeIpBtn" data-i18n="fakeIpGenerate">Подключиться к бесплатному серверу</button>
             <button id="clearFakeIpBtn" data-i18n="fakeIpClear">Отключить</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="settingsPanel hidden" data-panel="privacy">
+        <h2 data-i18n="tabPrivacy">Приватность и анонимность</h2>
+        <p class="hint" data-i18n="torHint">Tor прячет твой IP, пропуская трафик через 3 случайных сервера по всему миру. Это медленнее обычного интернета и VPN, зато сильнее скрывает, кто ты и откуда.</p>
+        <p class="hint warn" data-i18n="torVpnWarning">Tor и VPN/прокси нельзя включить одновременно — включение одного выключает другое.</p>
+        <div class="card" style="margin-top:14px">
+          <p><span data-i18n="torStatusLabel">Статус:</span> <strong id="torStatusValue" data-i18n="torStatusOff">Отключено</strong></p>
+          <div class="rowActions">
+            <button id="toggleTorBtn" data-i18n="torToggleOn">Включить Tor</button>
           </div>
         </div>
       </section>

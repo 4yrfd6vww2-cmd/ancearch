@@ -461,6 +461,181 @@ function startXray(vlessUri) {
   });
 }
 
+// ---- Tor support ("Приватность и анонимность" tab) ----
+// Modern Tor Expert Bundle releases (0.4.8.13+, shipped with Tor Browser 14+)
+// dropped Windows 7 support the same way current Xray-core builds did, so
+// this pins to the last build the Tor Project themselves kept maintaining
+// specifically for Windows 7/8/8.1: the "13.5.x legacy" channel. 13.5.29 is
+// its final release (Nov 2026) before that channel was retired.
+const TOR_SOCKS_PORT = 11081;
+const TOR_BUNDLE_VERSION = "13.5.29";
+const TOR_DOWNLOAD_URL =
+  `https://dist.torproject.org/torbrowser/${TOR_BUNDLE_VERSION}/tor-expert-bundle-windows-i686-${TOR_BUNDLE_VERSION}.tar.gz`;
+let torProcess = null;
+let torConnected = false;
+
+// Same ASCII-only-path reasoning as getXraySafeDir() above — a Cyrillic
+// Windows username in the path breaks Node's child_process.spawn on Windows.
+function getTorSafeDir() {
+  const base = process.env.ProgramData || process.env.TEMP || process.env.TMP || "C:\\";
+  return path.join(base, "ANsearchTor");
+}
+
+function ensureTorBinary() {
+  const safeDir = getTorSafeDir();
+  const destPath = path.join(safeDir, "Tor", "tor.exe");
+  if (fs.existsSync(destPath)) {
+    return Promise.resolve({ safeDir, destPath });
+  }
+  return new Promise((resolve, reject) => {
+    try {
+      fs.mkdirSync(safeDir, { recursive: true });
+    } catch (e) {
+      return reject(new Error("Не удалось создать рабочую папку для Tor (" + safeDir + "): " + e.message));
+    }
+    const archivePath = path.join(safeDir, "tor-download.tar.gz");
+    const download = (url, redirectsLeft = 5) => {
+      const file = fs.createWriteStream(archivePath);
+      https
+        .get(url, (res) => {
+          if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
+            res.resume();
+            file.close();
+            return download(res.headers.location, redirectsLeft - 1);
+          }
+          if (res.statusCode !== 200) {
+            file.close();
+            return reject(new Error("Не удалось скачать Tor (HTTP " + res.statusCode + ")"));
+          }
+          res.pipe(file);
+          file.on("finish", () => {
+            file.close(async () => {
+              try {
+                // .tar.gz (not .zip, like Xray) is what the Tor Project ships
+                // its Expert Bundle as, so Expand-Archive won't open it — the
+                // "tar" npm package (pure JS, no native build step) does.
+                const tar = require("tar");
+                await tar.x({ file: archivePath, cwd: safeDir });
+              } catch (e) {
+                return reject(new Error("Не удалось распаковать Tor: " + e.message));
+              }
+              try {
+                fs.unlinkSync(archivePath);
+              } catch (e) {
+                /* ignore */
+              }
+              if (!fs.existsSync(destPath)) {
+                return reject(new Error("Tor скачан, но tor.exe не найден после распаковки."));
+              }
+              resolve({ safeDir, destPath });
+            });
+          });
+        })
+        .on("error", (err) => {
+          file.close();
+          reject(new Error("Не удалось скачать Tor: " + err.message));
+        });
+    };
+    download(TOR_DOWNLOAD_URL);
+  });
+}
+
+function stopTor() {
+  if (torProcess) {
+    try {
+      torProcess.kill();
+    } catch (e) {
+      /* ignore */
+    }
+    torProcess = null;
+  }
+  torConnected = false;
+}
+
+function startTor() {
+  return new Promise((resolve, reject) => {
+    ensureTorBinary()
+      .then((staged) => {
+        const dataDir = path.join(staged.safeDir, "data");
+        try {
+          fs.mkdirSync(dataDir, { recursive: true });
+        } catch (e) {
+          /* ignore, Tor will complain itself if this is really a problem */
+        }
+        const torrcPath = path.join(staged.safeDir, "torrc");
+        fs.writeFileSync(
+          torrcPath,
+          `SocksPort 127.0.0.1:${TOR_SOCKS_PORT}\nDataDirectory ${dataDir}\nAvoidDiskWrites 1\n`
+        );
+
+        stopTor();
+        torProcess = spawn(staged.destPath, ["-f", torrcPath], {
+          stdio: ["ignore", "pipe", "pipe"],
+          cwd: path.dirname(staged.destPath)
+        });
+        let settled = false;
+        torProcess.on("error", (err) => {
+          if (!settled) {
+            settled = true;
+            torProcess = null;
+            reject(new Error("Не удалось запустить Tor: " + err.message));
+          }
+        });
+        const onOutput = (d) => {
+          const text = String(d);
+          if (!settled && /bootstrapped 100%/i.test(text)) {
+            settled = true;
+            torConnected = true;
+            resolve();
+          }
+          if (!settled && /\[err(or)?\]/i.test(text)) {
+            settled = true;
+            reject(new Error(text.slice(0, 300)));
+          }
+        };
+        torProcess.stdout.on("data", onOutput);
+        torProcess.stderr.on("data", onOutput);
+        torProcess.on("exit", (code) => {
+          torConnected = false;
+          if (!settled && code !== 0) {
+            settled = true;
+            reject(new Error("Tor завершился с ошибкой (код " + code + ")"));
+          }
+        });
+        // Bootstrapping a fresh circuit can take a while, especially on a
+        // slow/old machine — give it noticeably longer than Xray's 1.2s.
+        setTimeout(() => {
+          if (!settled) {
+            settled = true;
+            reject(new Error("Tor не подключился за отведённое время. Попробуй ещё раз."));
+          }
+        }, 45000);
+      })
+      .catch(reject);
+  });
+}
+
+async function applyPrivacyState() {
+  const enabled = store.get("torEnabled");
+  const ses = session.fromPartition("persist:ansearch");
+
+  if (!enabled) {
+    if (torConnected) ses.setProxy({ proxyRules: "" });
+    stopTor();
+    return;
+  }
+
+  // Tor and VPN/proxy both reroute the same session's traffic through
+  // setProxy() — only one can actually be in effect, so turning Tor on
+  // turns the other off first.
+  if (store.get("vpnEnabled")) {
+    store.set("vpnEnabled", false);
+    stopXray();
+  }
+  await startTor();
+  ses.setProxy({ proxyRules: `socks5://127.0.0.1:${TOR_SOCKS_PORT}` });
+}
+
 async function applyVpnState() {
   const enabled = store.get("vpnEnabled");
   const vlessUri = store.get("vlessUri");
@@ -471,6 +646,13 @@ async function applyVpnState() {
     ses.setProxy({ proxyRules: "" });
     stopXray();
     return;
+  }
+
+  // Mirror of the check in applyPrivacyState(): the two features share the
+  // same session proxy, so only one can be active.
+  if (store.get("torEnabled")) {
+    store.set("torEnabled", false);
+    stopTor();
   }
 
   if (vlessUri) {
@@ -765,7 +947,11 @@ async function askAi(message, screenshotDataUrl) {
 
 app.whenReady().then(() => {
   createWindow();
-  applyVpnState().catch((e) => console.error("VPN autostart failed:", e.message));
+  if (store.get("torEnabled")) {
+    applyPrivacyState().catch((e) => console.error("Tor autostart failed:", e.message));
+  } else {
+    applyVpnState().catch((e) => console.error("VPN autostart failed:", e.message));
+  }
 
   app.on("activate", () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();
@@ -932,6 +1118,24 @@ ipcMain.handle("vpn:useFreeServer", async () => {
     if (mainWindow && !mainWindow.isDestroyed()) mainWindow.webContents.send("settings:updated");
     return { ok: true, ip: result.ip };
   } catch (e) {
+    return { ok: false, error: e.message };
+  }
+});
+
+// ---- IPC: Privacy / Tor ----
+ipcMain.handle("privacy:getStatus", () => ({
+  enabled: store.get("torEnabled"),
+  connected: torConnected
+}));
+ipcMain.handle("privacy:toggleTor", async () => {
+  const next = !store.get("torEnabled");
+  store.set("torEnabled", next);
+  try {
+    await applyPrivacyState();
+    return { ok: true, enabled: next };
+  } catch (e) {
+    store.set("torEnabled", false);
+    await applyPrivacyState().catch(() => {});
     return { ok: false, error: e.message };
   }
 });

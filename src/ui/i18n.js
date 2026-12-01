@@ -54,6 +54,7 @@ const ANSEARCH_I18N = {
   tabPerformance: { ru: "Производительность", en: "Performance" },
   tabAi: { ru: "ИИ-помощник", en: "AI assistant" },
   tabVpn: { ru: "VPN и прокси", en: "VPN & proxy" },
+  tabPrivacy: { ru: "Приватность и анонимность", en: "Privacy & anonymity" },
   tabExtensions: { ru: "Расширения", en: "Extensions" },
   tabBookmarksHistory: { ru: "Закладки и история", en: "Bookmarks & history" },
 
@@ -114,6 +115,22 @@ const ANSEARCH_I18N = {
   fakeIpGenerate: { ru: "Подключиться к бесплатному серверу", en: "Connect to a free server" },
   fakeIpClear: { ru: "Отключить", en: "Disconnect" },
   fakeIpConnecting: { ru: "Подключение…", en: "Connecting…" },
+
+  // privacy / Tor
+  torHint: {
+    ru: "Tor прячет твой IP, пропуская трафик через 3 случайных сервера по всему миру. Это медленнее обычного интернета и VPN, зато сильнее скрывает, кто ты и откуда.",
+    en: "Tor hides your IP by routing traffic through 3 random relays worldwide. It's slower than plain internet or a VPN, but hides who and where you are much better."
+  },
+  torVpnWarning: {
+    ru: "Tor и VPN/прокси нельзя включить одновременно — включение одного выключает другое.",
+    en: "Tor and VPN/proxy can't be on at the same time — turning one on turns the other off."
+  },
+  torStatusLabel: { ru: "Статус:", en: "Status:" },
+  torStatusOff: { ru: "Отключено", en: "Off" },
+  torStatusConnecting: { ru: "Подключение (может занять до минуты)…", en: "Connecting (can take up to a minute)…" },
+  torStatusOn: { ru: "Подключено", en: "Connected" },
+  torToggleOn: { ru: "Включить Tor", en: "Turn on Tor" },
+  torToggleOff: { ru: "Выключить Tor", en: "Turn off Tor" },
 
   // extensions / bookmarks / history
   addExtensionBtn: { ru: "Добавить расширение (папка)", en: "Add extension (folder)" },

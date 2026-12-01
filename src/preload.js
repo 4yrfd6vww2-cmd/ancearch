@@ -58,6 +58,10 @@ if (isTrustedPage) {
     toggleVpn: () => ipcRenderer.invoke("vpn:toggle"),
     useFreeVpnServer: () => ipcRenderer.invoke("vpn:useFreeServer"),
 
+    // privacy / Tor
+    getPrivacyStatus: () => ipcRenderer.invoke("privacy:getStatus"),
+    toggleTor: () => ipcRenderer.invoke("privacy:toggleTor"),
+
     // downloads — speed / percent / time-left panel in the toolbar
     listDownloads: () => ipcRenderer.invoke("downloads:list"),
     onDownloadsUpdated: (cb) => ipcRenderer.on("downloads:updated", (e, list) => cb(list)),

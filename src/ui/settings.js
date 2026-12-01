@@ -65,12 +65,44 @@ document.getElementById("clearFakeIpBtn").onclick = async () => {
   renderFakeIpValue();
 };
 
+// ---- Tor ("Приватность и анонимность") ----
+async function renderTorStatus() {
+  const status = await window.ansearch.getPrivacyStatus();
+  const valueEl = document.getElementById("torStatusValue");
+  const btn = document.getElementById("toggleTorBtn");
+  if (status.enabled && status.connected) {
+    valueEl.textContent = t("torStatusOn");
+    btn.textContent = t("torToggleOff");
+  } else if (status.enabled) {
+    valueEl.textContent = t("torStatusConnecting");
+    btn.textContent = t("torToggleOff");
+  } else {
+    valueEl.textContent = t("torStatusOff");
+    btn.textContent = t("torToggleOn");
+  }
+  return status;
+}
+document.getElementById("toggleTorBtn").onclick = async (e) => {
+  const btn = e.target;
+  btn.disabled = true;
+  const turningOn = !(await window.ansearch.getPrivacyStatus()).enabled;
+  if (turningOn) document.getElementById("torStatusValue").textContent = t("torStatusConnecting");
+  try {
+    const res = await window.ansearch.toggleTor();
+    if (!res.ok) alert(res.error);
+  } finally {
+    await renderTorStatus();
+    btn.disabled = false;
+  }
+};
+
 // ---- language ----
 document.getElementById("languageSelect").onchange = (e) => {
   window.ansearch.setSetting("uiLanguage", e.target.value);
   currentLang = e.target.value;
   applyI18n(currentLang);
   renderFakeIpValue();
+  renderTorStatus();
 };
 
 async function load() {
@@ -95,6 +127,7 @@ async function load() {
   document.getElementById("aiProvider").value = s.aiProvider || "groq";
   document.getElementById("aiApiKey").value = s.aiApiKey || "";
   renderFakeIpValue();
+  renderTorStatus();
 
   document.querySelectorAll(".styleOption").forEach((b) => {
     b.classList.toggle("active", (s.visualStyle || "minimal") === b.dataset.style);

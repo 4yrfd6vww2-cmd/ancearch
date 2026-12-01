@@ -16,7 +16,8 @@
   },
   "dependencies": {
     "electron-store": "^8.2.0",
-    "socks-proxy-agent": "^8.0.5"
+    "socks-proxy-agent": "^8.0.5",
+    "tar": "^6.2.1"
   },
   "build": {
     "appId": "com.yulia.ansearch",
@@ -30,7 +31,10 @@
       "package.json"
     ],
     "compression": "maximum",
-    "electronLanguages": ["ru", "en"],
+    "electronLanguages": [
+      "ru",
+      "en"
+    ],
     "win": {
       "target": [
         "nsis",
