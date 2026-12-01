@@ -74,11 +74,6 @@ function applyPrivacyHardening(ses) {
   if (baseUserAgent === null) baseUserAgent = ses.getUserAgent();
   ses.setUserAgent(store.get("spoofUserAgent") ? spoofedUserAgentString() : baseUserAgent);
 
-  // WebRTC can leak the real local/public IP via STUN requests even while
-  // all regular traffic is going through Tor or a VPN, unless it's told to
-  // never use non-proxied UDP.
-  ses.setWebRTCIPHandlingPolicy(store.get("webrtcLeakProtection") ? "disable_non_proxied_udp" : "default");
-
   if (privacyHardenedSessions.has(ses)) return;
   privacyHardenedSessions.add(ses);
   ses.webRequest.onBeforeSendHeaders((details, callback) => {
@@ -99,6 +94,18 @@ function applyPrivacyHardening(ses) {
   });
 }
 
+// WebRTC can leak the real local/public IP via STUN requests even while all
+// regular traffic is going through Tor or a VPN, unless it's told to never
+// use non-proxied UDP. This is set per-webContents (it lives on WebContents,
+// not Session, in Electron's API), so it must be applied to each tab's view
+// once it exists, not to the session alone.
+function applyWebRTCPolicy(webContents) {
+  if (!webContents || webContents.isDestroyed()) return;
+  webContents.setWebRTCIPHandlingPolicy(
+    store.get("webrtcLeakProtection") ? "disable_non_proxied_udp" : "default"
+  );
+}
+
 function reapplyPrivacyHardeningEverywhere() {
   const seen = new Set();
   tabs.forEach((t) => {
@@ -108,6 +115,7 @@ function reapplyPrivacyHardeningEverywhere() {
         seen.add(ses);
         applyPrivacyHardening(ses);
       }
+      applyWebRTCPolicy(t.view.webContents);
     }
   });
   applyPrivacyHardening(session.fromPartition("persist:ansearch"));
@@ -266,6 +274,7 @@ function createViewForTab(tab) {
     }
   });
   tab.view = view;
+  applyWebRTCPolicy(view.webContents);
 
   view.webContents.on("page-title-updated", (e, title) => {
     tab.title = title;
