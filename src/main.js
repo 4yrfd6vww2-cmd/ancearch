@@ -593,20 +593,45 @@ function ensureTorBinary() {
       return reject(new Error("Не удалось создать рабочую папку для Tor (" + safeDir + "): " + e.message));
     }
     const archivePath = path.join(safeDir, "tor-download.tar.gz");
-    const download = (url, redirectsLeft = 5) => {
+    // dist.torproject.org gets mid-download connection resets for some
+    // users (ISP-level interference with Tor Project domains specifically,
+    // common in some countries) — one retry on a fresh TCP connection often
+    // gets through even when the first attempt didn't, so don't give up
+    // after a single ECONNRESET. If the user already has the VPN/Xray proxy
+    // running, route this download through it too, same as the AI-assistant
+    // requests do, since that sidesteps the interference entirely.
+    const maxAttempts = 3;
+    const download = (url, attempt = 1, redirectsLeft = 5) => {
       const file = fs.createWriteStream(archivePath);
+      const agent =
+        store.get("vpnEnabled") && xrayProcess ? new SocksProxyAgent(`socks5h://127.0.0.1:${XRAY_SOCKS_PORT}`) : undefined;
+      const onFailure = (err) => {
+        file.close(() => {
+          try {
+            fs.unlinkSync(archivePath);
+          } catch (e) {
+            /* ignore */
+          }
+          if (attempt < maxAttempts) {
+            setTimeout(() => download(url, attempt + 1, redirectsLeft), 1500 * attempt);
+          } else {
+            reject(new Error("Не удалось скачать Tor: " + err.message));
+          }
+        });
+      };
       https
-        .get(url, (res) => {
+        .get(url, { agent }, (res) => {
           if (res.statusCode >= 300 && res.statusCode < 400 && res.headers.location && redirectsLeft > 0) {
             res.resume();
             file.close();
-            return download(res.headers.location, redirectsLeft - 1);
+            return download(res.headers.location, attempt, redirectsLeft - 1);
           }
           if (res.statusCode !== 200) {
             file.close();
             return reject(new Error("Не удалось скачать Tor (HTTP " + res.statusCode + ")"));
           }
           res.pipe(file);
+          res.on("error", onFailure);
           file.on("finish", () => {
             file.close(async () => {
               try {
@@ -630,10 +655,7 @@ function ensureTorBinary() {
             });
           });
         })
-        .on("error", (err) => {
-          file.close();
-          reject(new Error("Не удалось скачать Tor: " + err.message));
-        });
+        .on("error", onFailure);
     };
     download(TOR_DOWNLOAD_URL);
   });
