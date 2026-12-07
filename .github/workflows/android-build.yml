@@ -22,10 +22,21 @@ jobs:
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
 
+      - name: Locate sdkmanager
+        id: sdk
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          SDKMGR=$(find "$ANDROID_HOME" -name sdkmanager -type f 2>/dev/null | sort -V | tail -1)
+          if [ -z "$SDKMGR" ]; then
+            SDKMGR=$(find /usr/local/lib/android -name sdkmanager -type f 2>/dev/null | sort -V | tail -1)
+          fi
+          echo "Found: $SDKMGR"
+          echo "sdkmanager=$SDKMGR" >> "$GITHUB_OUTPUT"
+
       - name: Accept SDK licenses & install platform/build-tools
         run: |
-          yes | sdkmanager --licenses >/dev/null || true
-          sdkmanager "platforms;android-34" "build-tools;34.0.0"
+          yes | "${{ steps.sdk.outputs.sdkmanager }}" --licenses >/dev/null || true
+          "${{ steps.sdk.outputs.sdkmanager }}" "platforms;android-34" "build-tools;34.0.0"
 
       - name: Assemble debug APK
         working-directory: android
