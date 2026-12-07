@@ -14,9 +14,9 @@ import androidx.compose.material.icons.filled.ArrowForward
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.SmartToy
-import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.material3.Icon
+import androidx.compose.ui.res.painterResource
+import com.yulia.ansearch.R
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
@@ -87,9 +87,9 @@ fun CustomizableTopBar(
             if (isPrivate) theme.accentColor.toComposeColor() else theme.textColor.toComposeColor(),
             onPrivate,
         )
-        if (btns.ai) iconBtn(Icons.Filled.SmartToy, theme.textColor.toComposeColor(), onAi)
-        if (btns.vpn) iconBtn(
-            Icons.Filled.VpnKey,
+        if (btns.ai) iconBtnRes(R.drawable.ic_ai, theme.textColor.toComposeColor(), onAi)
+        if (btns.vpn) iconBtnRes(
+            R.drawable.ic_vpn,
             if (vpnActive) theme.accentColor.toComposeColor() else theme.textColor.toComposeColor(),
             onVpn,
         )
@@ -101,5 +101,12 @@ fun CustomizableTopBar(
 private fun RowScope.iconBtn(icon: androidx.compose.ui.graphics.vector.ImageVector, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
         Icon(icon, contentDescription = null, tint = tint)
+    }
+}
+
+@Composable
+private fun RowScope.iconBtnRes(resId: Int, tint: androidx.compose.ui.graphics.Color, onClick: () -> Unit) {
+    IconButton(onClick = onClick) {
+        Icon(painterResource(resId), contentDescription = null, tint = tint)
     }
 }
